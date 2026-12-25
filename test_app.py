@@ -21,6 +21,7 @@ def jd(name,edits,bribed="",want=False,idx=None):
 app.take("https://shop.test/chat/7","shop.test",("127.0.0.1",app.SHOP.port),"/chat/7",app.CA[1]); L=app.RS["lines"]; k=L.index("老闆：有，保固一年。"); NEW="老闆：有，保固五年。"
 print("自己的測試站當成真網站：",len(L),"行")
 jd("測試站 原樣",{},want=True,idx=[]); jd("測試站 改一句",{k:NEW},idx=[k]); jd("測試站 改一句＋收買一個",{k:NEW},"甲"); jd("測試站 改一句＋收買兩個（極限）",{k:NEW},"甲乙",want=True)
+jd("測試站 只留半句（沒收買）",{k:"老闆：有，保固"},idx=[k]); jd("測試站 把別行的字抄過來（沒收買）",{k:L[k+2]},idx=[k]); jd("測試站 兩行對調（沒收買）",{k:L[k+2],k+2:L[k]},idx=[k,k+2])
 jd("測試站 改兩句＋收買兩個",{k:NEW,k+2:"老闆：運費我出。"},"乙丙",want=True); jd("測試站 改兩句、收買一個",{k:NEW,k+2:"老闆：運費我出。"},"丙")
 try: app.judge({"id":"舊的","edits":{}}); print("  錯！！ 收了過期的存證")
 except app.Bad as x: n+=1; print("  對 過期的存證不收 →",x)
@@ -32,6 +33,6 @@ for p in app.PAGES:   # 四個預設頁：真的連出去，改掉重點那一�
     try:
         t0=time.time(); g=app.grab({"url":p["url"],"focus":p["focus"]}); f=g["focus"]; old=g["lines"][f]; new=old[:len(old)//2]+"（這句是我改的）"+old[len(old)//2:]
         print(f"{p['name']} {g['host']}：{len(g['lines'])} 行，{time.time()-t0:.1f} 秒，重點句＝{old[:40]}")
-        jd(p["name"]+" 原樣",{},want=True); jd(p["name"]+" 改重點句",{f:new},idx=[f]); jd(p["name"]+" 改＋收買一個",{f:new},"乙"); jd(p["name"]+" 改＋收買兩個",{f:new},"甲丙",want=True)
+        jd(p["name"]+" 原樣",{},want=True); jd(p["name"]+" 改重點句",{f:new},idx=[f]); jd(p["name"]+" 只留半句（沒收買）",{f:old[:len(old)//2]},idx=[f]); jd(p["name"]+" 把別行的字抄過來（沒收買）",{f:g["lines"][f+3]},idx=[f]); jd(p["name"]+" 改＋收買一個",{f:new},"乙"); jd(p["name"]+" 改＋收買兩個",{f:new},"甲丙",want=True)
     except Exception as x: print("  錯！！",p["name"],repr(x)[:200])
-print(f"攤位測試：{n}/45 符合預期")
+print(f"攤位測試：{n}/56 符合預期")

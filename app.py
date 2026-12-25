@@ -31,11 +31,13 @@ def real(b):
     return {"ok":r["ok"],"n":r["n"],"line":r["line"],"votes":[{k:v.get(k) for k in ("who","ok","why","time","url")} for v in r["votes"]]}
 RS={}   # 主畫面現在這一份真網站的存證
 def take(url,host,to,path,ca=None):
-    """三個見證人各自去開這一頁，留下證詞；把三個人都看到的字一行一行列出來給觀眾改。"""
+    """三個見證人各自去開這一頁，留下證詞；把三個人都看到、順序也一樣的字，一行一行列出來給觀眾改。"""
     ws=[Witness(n,{host:to}) for n in "甲乙丙"]; e=capture(ws,host,path,None,ca); pubs={w.name:w.pub for w in ws}
     if len(e["證詞"])<3: raise Bad("有一個見證人沒連上，請再按一次")
-    LL=[visible(unlock(d,pubs[d["who"]],ca)[1]) for d in e["證詞"]]; rest=[{norm(x) for x in o} for o in LL[1:]]
-    lines=[l for l in LL[0] if len(l)<=200 and all(norm(l) in s for s in rest)][:400]
+    LL=[visible(unlock(d,pubs[d["who"]],ca)[1]) for d in e["證詞"]]; L=LL[0]; F=urltext(path)
+    for o in LL[1:]:   # 只留三份裡順序一致的行，這樣「照順序比對」對三個見證人都成立
+        m=difflib.SequenceMatcher(None,[norm(x) for x in L],[norm(x) for x in o],autojunk=False); L=[x for i,_,n in m.get_matching_blocks() for x in L[i:i+n]]
+    lines=[l for l in L if len(l)<=200 and not (len(norm(l))>=2 and norm(l) in F)][:400]   # 網址裡本來就有的字不列，那種字分不出是不是網站說的
     if not lines: raise Bad("這一頁沒有抓得到的字，它的內容可能要靠程式才載得出來")
     with lock: RS.clear(); RS.update(id=secrets.token_hex(8),url=url,host=host,at=time.time(),e=e,ws=ws,pubs=pubs,ca=ca,lines=lines)
 def grab(b):
@@ -44,18 +46,9 @@ def grab(b):
     r=dict(RS); L=r["lines"]; kw=str(b.get("focus") or ""); f=next((i for i,l in enumerate(L) if kw and kw in l and len(l)>=6),None)
     if f is None: f=next((i for i,l in enumerate(L) if len(l)>=14),0)
     return {"id":r["id"],"url":r["url"],"host":r["host"],"time":when(r["e"]["證詞"][0]["p"]["t"]),"lines":L,"focus":f}
-def piece(body,old,new):
-    """被收買的見證人要在網站的原始內容裡找到這句話，才改得動。先找整句，找不到就只找改掉的那一段。"""
-    p=0
-    while p<min(len(old),len(new)) and old[p]==new[p]: p+=1
-    s=0
-    while s<min(len(old),len(new))-p and old[-1-s]==new[-1-s]: s+=1
-    for c in (10**6,24,12,6,3,1,0):
-        a,z=max(0,p-c),max(0,s-c); so,sn=old[a:len(old)-z],new[a:len(new)-z]
-        for f in (lambda x:x,lambda x:html.escape(x,quote=False),html.escape):
-            if so and f(so) in body: return f(so),html.escape(sn,quote=False)
 def judge(b):
-    """觀眾改了幾句，拿去跟三個見證人的證詞對。每一句改過的話都要有兩個見證人看到才算。"""
+    """觀眾改了幾句，拿整頁（改過的版本）去跟三個見證人的證詞對。
+    每一行都要是網站送出的完整一行，而且順序一樣；只對上半句、或把別行的字搬過來，都不算。"""
     r=dict(RS)
     if not r or b.get("id")!=r["id"]: raise Bad("這份存證已經換掉了，請重新存證")
     L=r["lines"]; ed={}
@@ -63,20 +56,15 @@ def judge(b):
         i=int(i); t=re.sub(r"\s+"," ",str(t)).strip()[:200]
         if 0<=i<len(L) and t and norm(t)!=norm(L[i]): ed[i]=t
     if len(ed)>5: raise Bad("一次最多改五句")
-    br=[x for x in b.get("bribed",[]) if x in r["pubs"]] if ed else []; T=[]
+    C=[ed.get(i,l) for i,l in enumerate(L)]; br=[x for x in b.get("bribed",[]) if x in r["pubs"]] if ed else []; T=[]
+    fake=("<!doctype html><meta charset=utf-8><body>"+"".join("<p>"+html.escape(c,quote=False)+"</p>" for c in C)+"</body>").encode()
     for d in r["e"]["證詞"]:
-        if d["who"] in br:
-            w=next(w for w in r["ws"] if w.name==d["who"]); pub=r["pubs"][d["who"]]; body=unlock(d,pub,r["ca"])[1]; m=re.search(r"<body[^>]*>",body)
-            try:
-                x=bribe(d,w,*[s for s in (piece(body,L[i],t) for i,t in ed.items()) if s]); got=[norm(l) for l in visible(unlock(x,pub,r["ca"])[1])]
-                miss=[t for t in ed.values() if not any(norm(t) in g for g in got)]   # 原始內容裡那句被標籤切開、改不到的，就直接在頁面開頭塞一句
-                if miss and m: x=bribe(x,w,(m[0],m[0]+"".join("<p>"+html.escape(t,quote=False)+"</p>" for t in miss)))
-                d=x
+        if d["who"] in br:   # 被收買的見證人：照觀眾改過的樣子，整頁重做一份假的
+            try: d=bribe(d,next(w for w in r["ws"] if w.name==d["who"]),page=fake)
             except Bad: pass
         T.append(d)
-    R=[verify({"quote":q,"證詞":T},r["pubs"],r["ca"]) for q in (list(ed.values()) or [max(L,key=len)])]
-    votes=[{"who":v["who"],"ok":all(x["votes"][k]["ok"] for x in R),"why":next((x["votes"][k].get("why") for x in R if not x["votes"][k]["ok"]),None),"time":v.get("time")} for k,v in enumerate(R[0]["votes"])]
-    return {"ok":all(x["ok"] for x in R),"n":min(x["n"] for x in R),"changed":sorted(ed),"true":{i:L[i] for i in ed},"votes":votes}
+    R=verify({"quote":C,"證詞":T},r["pubs"],r["ca"],sub=True)
+    return {"ok":R["ok"],"n":R["n"],"changed":sorted(ed),"true":{i:L[i] for i in ed},"votes":[{k:v.get(k) for k in ("who","ok","why","time")} for v in R["votes"]]}
 def reset(b): now[:]=CHAT; saved.update(e=keep(),chat=list(now)); return state()
 def later(b):
     for i,t in LATER.items(): now[i]=(now[i][0],t)

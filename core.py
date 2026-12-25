@@ -259,10 +259,14 @@ def urltext(path):
     U=urllib.parse.unquote_plus(urllib.parse.unquote_plus(path)); V=html.unescape(U)
     if any(c in t for c in "<>" for t in (path,U,V)): raise Bad("網址裡帶了角括號，分不出頁面上的字是不是它帶進去的")
     return "\n".join(norm(t) for t in (path,U,V))
-def verify(e,pubs,ca=None,need=2,need_url=True):
+def within(Q,N):
+    """Q 的每一行是不是照順序出現在 N 裡（中間可以隔著別的行）。"""
+    it=iter(N); return all(q in it for q in Q)
+def verify(e,pubs,ca=None,need=2,need_url=True,sub=False):
     """核對一份證物：要有 need 個見證人在差不多的時間、同一個網站看到這句話。
     quote 是字串：要整句出現在頁面的「同一行」裡。quote 是 list：整頁每一行都要一樣。
-    need_url=False 才接受看不到網址的證物（登入後的頁面），這種證物比較弱。"""
+    need_url=False 才接受看不到網址的證物（登入後的頁面），這種證物比較弱。
+    sub=True：quote 是 list 時，每一行都要是頁面上完整的一行，而且照順序出現；中間可以隔著沒列出來的行。"""
     votes=[];seen=set(); q=e.get("quote"); whole=isinstance(q,list); Q=[norm(str(x)) for x in q] if whole else [norm(str(q or ""))]
     for d in e.get("證詞",[]):
         v={"who":str(d.get("who")),"ok":False}; votes.append(v)
@@ -276,7 +280,7 @@ def verify(e,pubs,ca=None,need=2,need_url=True):
                 path=a; v["url"]="https://"+v["host"]+path
                 F=urltext(path)
                 if any(len(x)>=2 and x in F for x in Q): raise Bad("這句話是網址自己帶進去的，不是網站說的")
-            if whole: hit=bool(Q) and N==Q
+            if whole: hit=bool(Q) and all(Q) and (N==Q or (sub and within(Q,N)))
             else: hit=bool(Q[0]) and any(Q[0] in n for n in N)
             if hit: v.update(ok=True,line="" if whole else next(l for l,n in zip(L,N) if Q[0] in n))
             else: v.update(why="這個時候網站送出的不是這句",line="" if whole else max(L,key=lambda l:difflib.SequenceMatcher(None,norm(l),Q[0]).ratio(),default=""))
@@ -294,14 +298,21 @@ def verify(e,pubs,ca=None,need=2,need_url=True):
     return {"ok":ok,"n":len(best),"votes":votes,"quote":q,"time":when(best[0]["t"]) if ok else None,"line":next((v["line"] for v in (best if ok else votes) if v.get("line")),None)}
 
 # ---------- 給觀眾用的造假工具 ----------
-def bribe(d,w,*swaps,t=None):
-    """被收買的見證人：用使用者的鑰匙把網站的回應解開、改掉、重新加密成一份假的，再幫它簽名。"""
+def bribe(d,w,*swaps,t=None,page=None):
+    """被收買的見證人：用使用者的鑰匙把網站的回應解開、改掉、重新加密成一份假的，再幫它簽名。
+    swaps 是把某一段換成另一段；page 是整頁直接換成這份內容。"""
     x=copy.deepcopy(d); _,S=suite(x["p"]); k,iv=opener(x["keys"]["SERVER_TRAFFIC_SECRET_0"],S); R=[list(r) for r in records(bytes.fromhex(x["p"]["s"]))]; enc=[i for i,r in enumerate(R) if r[0]==23]
     for st in range(len(enc)):   # 前面幾筆是握手用的鑰匙，解不開就往後找
         try: pts=[k.decrypt((iv^q).to_bytes(12,"big"),R[i][2],R[i][1]).rstrip(b"\0") for q,i in enumerate(enc[st:])]; break
         except Exception: continue
     app=b"".join(p[:-1] for p in pts if p[-1]==23); head,sep,body=app.partition(b"\r\n\r\n"); raw=dechunk(body) if re.search(rb"(?im)^transfer-encoding: *chunked",head) else body; new=raw
-    for old,nw in swaps: new=new.replace(old.encode(),nw.encode())
+    for old,nw in swaps:
+        o,n=old.encode(),nw.encode()
+        if not o or len(new)+new.count(o)*max(0,len(n)-len(o))>BIG: raise Bad("改出來的頁面太大")
+        new=new.replace(o,n)
+    if page is not None:
+        if len(page)>BIG: raise Bad("改出來的頁面太大")
+        new=page
     if new!=raw:
         if any(r[0]!=23 for r in R[enc[st]:]): raise Bad("這份證詞改不動")
         head=re.sub(rb"(?im)^(?:transfer-encoding|content-length):[^\r\n]*(?:\r\n|$)",b"",head).rstrip(b"\r\n")+b"\r\nContent-Length: "+str(len(new)).encode(); out=head+sep+new; inner=[]; first=True
