@@ -73,7 +73,7 @@ def fetch(w,host,path,ca=None,cookie=None,hosthdr=None,_extra=""):
         for ln in open(kl):
             a=ln.split()
             # 有登入時，「我→網站」那一半的鑰匙絕對不交；沒登入才交，讓核對的人看得到是哪個網址
-            if len(a)==3 and a[0] in ("SERVER_HANDSHAKE_TRAFFIC_SECRET","SERVER_TRAFFIC_SECRET_0")+(() if cookie else ("CLIENT_TRAFFIC_SECRET_0",)): K[a[0]]=a[2]
+            if len(a)==3 and a[0] in ("SERVER_HANDSHAKE_TRAFFIC_SECRET","SERVER_TRAFFIC_SECRET_0","CLIENT_HANDSHAKE_TRAFFIC_SECRET")+(() if cookie else ("CLIENT_TRAFFIC_SECRET_0",)): K[a[0]]=a[2]
     finally:
         t=ctx=None; import gc; gc.collect(); shutil.rmtree(td,ignore_errors=True)   # 不管成功失敗，鑰匙檔都要刪掉
     return {"who":w.name,"p":out["p"],"sig":out["sig"],"keys":K}
@@ -105,7 +105,9 @@ def dechunk(r):
         j=r.find(b"\r\n",i); m=re.fullmatch(rb"([0-9A-Fa-f]{1,8})(;[^\r\n]*)?",r[i:j]) if j>=0 else None
         if not m: raise Bad("頁面不完整")
         n=int(m[1],16); i=j+2
-        if n==0: return b"".join(o)
+        if n==0:
+            if r[i:]!=b"\r\n": raise Bad("頁面後面多接了東西")
+            return b"".join(o)
         if i+n+2>len(r) or r[i+n:i+n+2]!=b"\r\n": raise Bad("頁面不完整")
         o.append(r[i:i+n]); i+=n+2
 def unlock(d,pub,ca=None):
@@ -115,7 +117,7 @@ def unlock(d,pub,ca=None):
     except Exception: raise Bad("見證人的簽名對不上，證詞被動過")
     if type(p.get("t")) is not int: raise Bad("證物格式壞掉了")
     T=datetime.datetime.fromtimestamp(p["t"],datetime.timezone.utc)   # 憑證有沒有過期，要看存證當時
-    ch=msgs(b"".join(x for t,_,x in records(bytes.fromhex(p["c"])) if t==22))[0][1]; sh,S=suite(p); h=S[2]; hs=b"";app=b"";seq=0;fin=False
+    ch=msgs(b"".join(x for t,_,x in records(bytes.fromhex(p["c"])) if t==22))[0][1]; sh,S=suite(p); h=S[2]; hs=b"";app=b"";post=b"";seq=0;fin=False
     k,iv=opener(d["keys"]["SERVER_HANDSHAKE_TRAFFIC_SECRET"],S)
     for t,hd,x in records(bytes.fromhex(p["s"])):
         if t!=23: continue
@@ -126,6 +128,7 @@ def unlock(d,pub,ca=None):
             if ty==22: hs+=x
             if any(m[0]==20 for m in msgs(hs)): fin=True; k,iv=opener(d["keys"]["SERVER_TRAFFIC_SECRET_0"],S); seq=0
         elif ty==23: app+=x
+        elif ty==22: post+=x
     tr=ch+sh; certs=[]; proved=False
     for t,m in msgs(hs):
         if t==11:
@@ -141,6 +144,7 @@ def unlock(d,pub,ca=None):
             except Exception: raise Bad("對方沒有這個網站的私鑰")
         tr+=m
     if not proved: raise Bad("網站沒有證明自己的身分")
+    if any(t!=4 for t,_ in msgs(post)): raise Bad("連線中途換過鑰匙，不收")
     if ca is not None:
         try: certs[0].verify_directly_issued_by(ca)
         except Exception: raise Bad("這個網站的憑證是假的")
@@ -163,17 +167,23 @@ def unlock(d,pub,ca=None):
     return head.decode("latin1"),body.decode("utf8","replace")
 def asked(d):
     """使用者當時要的是哪個網站的哪個網址。沒交出「我→網站」那一半鑰匙就看不到，回傳 None。"""
-    if "CLIENT_TRAFFIC_SECRET_0" not in d["keys"]: return None
-    _,S=suite(d["p"]); k,iv=opener(d["keys"]["CLIENT_TRAFFIC_SECRET_0"],S); out=b"";seq=0
+    K=d["keys"]; X="交出來的要求不是存證程式送的那一種"
+    if "CLIENT_TRAFFIC_SECRET_0" not in K: return None
+    if "CLIENT_HANDSHAKE_TRAFFIC_SECRET" not in K: raise Bad("少了握手那一把鑰匙")
+    _,S=suite(d["p"]); k,iv=opener(K["CLIENT_HANDSHAKE_TRAFFIC_SECRET"],S); hs=b"";out=b"";seq=0;fin=False
     for t,hd,x in records(bytes.fromhex(d["p"]["c"])):
         if t!=23: continue
         try: x=k.decrypt((iv^seq).to_bytes(12,"big"),x,hd).rstrip(b"\0")
-        except Exception:
-            if seq: raise Bad("鑰匙解不開這份加密資料")
-            continue
-        seq+=1
-        if x[-1]==23: out+=x[:-1]
-    X="交出來的要求不是存證程式送的那一種"; host=str(d["p"]["host"]).lower()
+        except Exception: raise Bad("鑰匙解不開這份加密資料")
+        seq+=1; ty,x=x[-1],x[:-1]
+        if not fin:
+            if ty!=22: raise Bad(X)
+            hs+=x
+            if any(m[0]==20 for m in msgs(hs)): fin=True; k,iv=opener(K["CLIENT_TRAFFIC_SECRET_0"],S); seq=0
+        elif ty==23: out+=x
+        elif ty!=21: raise Bad("連線中途換過鑰匙，不收")   # 21 是關閉連線的通知
+    if not fin: raise Bad(X)
+    host=str(d["p"]["host"]).lower()
     try: txt=out.decode("ascii")
     except UnicodeDecodeError: raise Bad(X)
     if not txt.endswith("\r\n\r\n") or txt.count("\r\n\r\n")!=1: raise Bad(X)   # 只能有一個要求，後面不能再接東西
@@ -188,29 +198,46 @@ def asked(d):
     if H["host"]!=host: raise Bad("當時要的是別的網站的頁面")
     return m[1]
 def when(t): return time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(t))
-_TAG=re.compile(r"""(?:[^>"']|"[^"]*"|'[^']*')*>"""); _NAME=re.compile(r"/?[a-zA-Z][a-zA-Z0-9]*"); _END={n:re.compile("</"+n,re.I) for n in ("script","style","head")}
-_BR={"br","/p","/div","/li","/tr","/h1","/h2","/h3","/h4","/h5","/h6"}
+_NAME=re.compile(r"[a-zA-Z][^\s/>]*+")
+_ATTR=re.compile(r'''(?>[\s/]++|[^\s/>=]++(?:\s*+=\s*+(?>"[^"]*+"|'[^']*+'|[^\s>"'][^\s>]*+|(?=>)))?+)*+>''')   # 引號只在 = 後面才算數
+_RAW={n:re.compile("</"+n+r"(?=[\s/>])",re.I) for n in ("script","style","title","textarea","noscript","template")}
+_BR={"p","div","li","tr","h1","h2","h3","h4","h5","h6"}
 def visible(h):
-    """把網頁變成人看得到的一行一行字。註解、script、style、head 裡的字不算。
-    一路往前掃、不回頭；遇到沒關好的註解或標籤，後面全部不算。"""
+    """把網頁變成人看得到的一行一行字。註解和 script、style、title 等裡面的字不算。
+    手寫的簡化版，一路往前掃、不回頭；遇到沒關好的註解或標籤，後面全部不算。跟瀏覽器不保證完全一樣。"""
     if len(h)>BIG: raise Bad("頁面太大")
     out=[];i=0
     while True:
         j=h.find("<",i)
         if j<0: out.append(h[i:]); break
-        out.append(h[i:j])
+        out.append(h[i:j]); c=h[j+1:j+2]
         if h.startswith("<!--",j):
-            k=h.find("-->",j+4)
+            if h.startswith(">",j+4): i=j+5; continue
+            if h.startswith("->",j+4): i=j+6; continue
+            k=j+4
+            while True:
+                k=h.find("--",k)
+                if k<0 or h.startswith(">",k+2) or h.startswith("!>",k+2): break
+                k+=1
             if k<0: break
-            i=k+3; continue
-        m=_TAG.match(h,j+1)
+            i=k+(3 if h.startswith(">",k+2) else 4); continue
+        end=c=="/"; n=_NAME.match(h,j+1+end)
+        if c in ("!","?") or (end and not n):   # 瀏覽器當成註解的東西
+            if h.startswith("</>",j): i=j+3; continue
+            k=h.find(">",j+1)
+            if k<0: break
+            i=k+1; continue
+        if not n: out.append("<"); i=j+1; continue   # 後面不是字母的 <，就是普通的字
+        m=_ATTR.match(h,n.end())
         if not m: break
-        i=m.end(); n=_NAME.match(h,j+1); name=n[0].lower() if n else ""
-        if name in _END:
-            e=_END[name].search(h,i); k=h.find(">",e.end()) if e else -1
-            if k<0: break
-            i=k+1
-        elif name in _BR: out.append("\n")
+        i=m.end(); name=n[0].lower()
+        if end:
+            if name in _BR: out.append("\n")
+        elif name=="br": out.append("\n")
+        elif name in _RAW:
+            e=_RAW[name].search(h,i); m=_ATTR.match(h,e.end()) if e else None
+            if not m: break
+            i=m.end()
     return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in html.unescape("".join(out)).split("\n")) if x]
 norm=lambda s: re.sub(r"\s+","",s)
 
@@ -227,7 +254,11 @@ def capture(ws,host,path,quote,ca=None,cookie=None,hosthdr=None,_extra=""):
             head,body=unlock(d,next(w.pub for w in ws if w.name==d["who"]),ca)
             if re.search(r"(?im)^set-cookie:",head) or any(v and len(v)>5 and v in body for v in re.findall(r"=([^;]+)",cookie)): raise Bad("這一頁的回應裡夾帶你的登入資料，交出去別人就能登入你的帳號，所以不匯出")
     return {"格式":"截圖是你P的/2","quote":quote,"證詞":ok}
-def flat(s): return norm(html.unescape(re.sub(r"<[^>]*>","",html.unescape(s))))
+def urltext(path):
+    """網址解開後的樣子。帶角括號的一律不收，免得用標籤躲檢查。"""
+    U=urllib.parse.unquote_plus(urllib.parse.unquote_plus(path)); V=html.unescape(U)
+    if any(c in t for c in "<>" for t in (path,U,V)): raise Bad("網址裡帶了角括號，分不出頁面上的字是不是它帶進去的")
+    return "\n".join(norm(t) for t in (path,U,V))
 def verify(e,pubs,ca=None,need=2,need_url=True):
     """核對一份證物：要有 need 個見證人在差不多的時間、同一個網站看到這句話。
     quote 是字串：要整句出現在頁面的「同一行」裡。quote 是 list：整頁每一行都要一樣。
@@ -243,7 +274,7 @@ def verify(e,pubs,ca=None,need=2,need_url=True):
                 if need_url: raise Bad("沒交出網址那一半的鑰匙，分不出這句是不是網址自己帶進去的")
             else:
                 path=a; v["url"]="https://"+v["host"]+path
-                F=flat(urllib.parse.unquote_plus(urllib.parse.unquote_plus(path)))
+                F=urltext(path)
                 if any(len(x)>=2 and x in F for x in Q): raise Bad("這句話是網址自己帶進去的，不是網站說的")
             if whole: hit=bool(Q) and N==Q
             else: hit=bool(Q[0]) and any(Q[0] in n for n in N)

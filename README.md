@@ -34,7 +34,7 @@ uv run --with cryptography==50.0.0 python test_core.py
 uv run --with cryptography==50.0.0 python test_app.py
 ```
 
-- `test_core.py`：33 項造假測試（改內容、動證物、假冒或收買一個見證人、在網址和網站上動手腳），最後會開 PTT、SITCON 官網、example.com 三個公開網頁各驗一次。結果在 `測試結果.txt`。
+- `test_core.py`：40 項造假測試（改內容、動證物、假冒或收買一個見證人、在網址和網站上動手腳），最後會開 PTT、SITCON 官網、example.com 三個公開網頁各驗一次。結果在 `測試結果.txt`。
 - `test_app.py`：19 項攤位測試。結果在 `測試結果_攤位.txt`。
 
 ## 怎麼做到
@@ -58,6 +58,8 @@ uv run --with cryptography==50.0.0 python test_app.py
 - 使用者若同時控制見證人到網站那段網路，不用收買也能造假。
 - 只能證明網站送出這些字，不能證明說話的人是誰、內容是不是真的。
 - 還不支援手機 App 對話（包括 LINE）、JavaScript 後來才載入的內容、轉址，以及少數連線方式（HelloRetryRequest）。登入後的頁面只在自己的測試網站試過。
+- 「頁面上看得到哪些字」是用手寫的簡化規則判斷的，不會算 CSS 和 JavaScript，也不保證跟瀏覽器完全一樣。被 CSS 藏起來的字會被當成看得到的字。
+- 連線中途換鑰匙（TLS KeyUpdate）的證物一律不收；這條規則沒有實際測到，因為手邊的工具送不出這種連線。
 - 沒做過正式的安全分析。這是展示用的作品，不要拿來當真的證據。
 
 ## 相關作品
