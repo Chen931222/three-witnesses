@@ -29,10 +29,12 @@ for u in ("https://127.0.0.1/","https://192.168.1.1/","http://example.com/"):
     try: app.grab({"url":u}); print("  錯！！ 連了",u)
     except app.Bad as x: n+=1; print("  對 主畫面不連",u,"→",x)
 import time
+for name,LL in (("二十萬行一模一樣的字",[["一樣的字"]*200000]*3),("二十萬行都不一樣",[[f"第{i}行" for i in range(200000)],[f"第{i}行" for i in range(200000,0,-1)],[f"第{i}行" for i in range(200000)]]),("兩種字交錯二十萬行",[["甲甲","乙乙"]*100000,["乙乙","甲甲"]*100000,["甲甲","乙乙"]*100000])):
+    t0=time.time(); k2=len(app.common(LL)); dt=time.time()-t0; n+=dt<5; print(("  對 " if dt<5 else "  錯！！ ")+f"刁鑽頁面 {name} → {dt:.2f} 秒，列出 {k2} 行")
 for p in app.PAGES:   # 四個預設頁：真的連出去，改掉重點那一句，再收買
     try:
         t0=time.time(); g=app.grab({"url":p["url"],"focus":p["focus"]}); f=g["focus"]; old=g["lines"][f]; new=old[:len(old)//2]+"（這句是我改的）"+old[len(old)//2:]
         print(f"{p['name']} {g['host']}：{len(g['lines'])} 行，{time.time()-t0:.1f} 秒，重點句＝{old[:40]}")
         jd(p["name"]+" 原樣",{},want=True); jd(p["name"]+" 改重點句",{f:new},idx=[f]); jd(p["name"]+" 只留半句（沒收買）",{f:old[:len(old)//2]},idx=[f]); jd(p["name"]+" 把別行的字抄過來（沒收買）",{f:g["lines"][f+3]},idx=[f]); jd(p["name"]+" 改＋收買一個",{f:new},"乙"); jd(p["name"]+" 改＋收買兩個",{f:new},"甲丙",want=True)
     except Exception as x: print("  錯！！",p["name"],repr(x)[:200])
-print(f"攤位測試：{n}/56 符合預期")
+print(f"攤位測試：{n}/59 符合預期")

@@ -30,14 +30,18 @@ def real(b):
     r=verify(capture(ws,host,path,str(b["quote"])[:200]),{w.name:w.pub for w in ws})
     return {"ok":r["ok"],"n":r["n"],"line":r["line"],"votes":[{k:v.get(k) for k in ("who","ok","why","time","url")} for v in r["votes"]]}
 RS={}   # 主畫面現在這一份真網站的存證
+def common(LL,F=""):
+    """三份頁面裡順序一致的行。先丟掉太長的、網址裡本來就有的字（那種字分不出是不是網站說的），
+    每份最多看前 1500 行，再比對；最後最多列 400 行。先限制再比對，行數再多的頁面也不會卡住。"""
+    LL=[[l for l in o[:20000] if len(l)<=200 and not (len(norm(l))>=2 and norm(l) in F)][:1500] for o in LL]; L=LL[0]
+    for o in LL[1:]:
+        m=difflib.SequenceMatcher(None,[norm(x) for x in L],[norm(x) for x in o],autojunk=False); L=[x for i,_,n in m.get_matching_blocks() for x in L[i:i+n]]
+    return L[:400]
 def take(url,host,to,path,ca=None):
     """三個見證人各自去開這一頁，留下證詞；把三個人都看到、順序也一樣的字，一行一行列出來給觀眾改。"""
     ws=[Witness(n,{host:to}) for n in "甲乙丙"]; e=capture(ws,host,path,None,ca); pubs={w.name:w.pub for w in ws}
     if len(e["證詞"])<3: raise Bad("有一個見證人沒連上，請再按一次")
-    LL=[visible(unlock(d,pubs[d["who"]],ca)[1]) for d in e["證詞"]]; L=LL[0]; F=urltext(path)
-    for o in LL[1:]:   # 只留三份裡順序一致的行，這樣「照順序比對」對三個見證人都成立
-        m=difflib.SequenceMatcher(None,[norm(x) for x in L],[norm(x) for x in o],autojunk=False); L=[x for i,_,n in m.get_matching_blocks() for x in L[i:i+n]]
-    lines=[l for l in L if len(l)<=200 and not (len(norm(l))>=2 and norm(l) in F)][:400]   # 網址裡本來就有的字不列，那種字分不出是不是網站說的
+    F=urltext(path); lines=common([visible(unlock(d,pubs[d["who"]],ca)[1]) for d in e["證詞"]],F)
     if not lines: raise Bad("這一頁沒有抓得到的字，它的內容可能要靠程式才載得出來")
     with lock: RS.clear(); RS.update(id=secrets.token_hex(8),url=url,host=host,at=time.time(),e=e,ws=ws,pubs=pubs,ca=ca,lines=lines)
 def grab(b):
