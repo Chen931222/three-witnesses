@@ -239,7 +239,9 @@ def visible(h):
     return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in html.unescape("".join(out)).split("\n")) if x]
 norm=lambda s: re.sub(r"(?<![0-9A-Za-z]) | (?![0-9A-Za-z])","",re.sub(r"\s+"," ",s.strip()))   # 空白不算，但英數字中間的要留（「1 15」和「11 5」不一樣）
 flat=lambda s: re.sub(r"\s+","",s).casefold()   # 查網址用：空白和大小寫都不管
-def stamp(pub): h=hashlib.sha256(pub.public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)).hexdigest(); return h[:4]+" "+h[4:8]+" "+h[8:12]
+def stamp(pubs):
+    """三個見證人的公鑰合起來算一組指紋（32 碼）。合在一起，就不能一個一個分開去湊。"""
+    h=hashlib.sha256("截圖是你P的/見證人".encode()+b"".join(pubs[n].public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw) for n in "甲乙丙")).hexdigest()[:32]; return " ".join(h[k:k+4] for k in range(0,32,4))
 
 def capture(ws,host,path,quote,ca=None,cookie=None,hosthdr=None,_extra=""):
     """存證：同一頁分別透過每個見證人開一次。quote 可以是一句話，也可以是整頁每一行（list）。"""
@@ -254,11 +256,23 @@ def capture(ws,host,path,quote,ca=None,cookie=None,hosthdr=None,_extra=""):
             head,body=unlock(d,next(w.pub for w in ws if w.name==d["who"]),ca)
             if re.search(r"(?im)^set-cookie:",head) or any(v and len(v)>5 and v in body for v in re.findall(r"=([^;]+)",cookie)): raise Bad("這一頁的回應裡夾帶你的登入資料，交出去別人就能登入你的帳號，所以不匯出")
     return {"格式":"截圖是你P的/2","quote":quote,"證詞":ok}
+def grams(s): return {s[k:k+3] for k in range(len(s)-2) if not s[k:k+3].isascii()}|{s[k:k+6] for k in range(len(s)-5) if s[k:k+6].isascii()}
 def urltext(path):
-    """網址解開後的樣子。帶角括號的一律不收，免得用標籤躲檢查。"""
+    """網址解開後的樣子，給 echo() 查。帶角括號的一律不收，免得用標籤躲檢查。"""
     U=urllib.parse.unquote_plus(urllib.parse.unquote_plus(path)); V=html.unescape(U)
     if any(c in t for c in "<>" for t in (path,U,V)): raise Bad("網址裡帶了角括號，分不出頁面上的字是不是它帶進去的")
-    return "\n".join(flat(t) for t in (path,U,V))
+    vals=set()
+    for kv in re.split(r"[&;#]",path.partition("?")[2]):   # 問號後面每一個值，還有值裡用空白隔開的每一段
+        k,sep,v=kv.partition("="); x=html.unescape(urllib.parse.unquote_plus(urllib.parse.unquote_plus(v if sep else k)))
+        for t in [x,*x.split()]:
+            if flat(t): vals.add(flat(t))
+    if len(vals)>60: raise Bad("網址裡的參數太多，分不出頁面上的字是不是它帶進去的")
+    F="\n".join(flat(t) for t in (path,U,V)); return F,vals,grams(F)
+def echo(q,u):
+    """這句話裡有沒有網址自己帶進去的字：整句在網址裡、含有問號後面的某個值，或跟網址有一段一樣（中文三個字、英數六個字）。
+    寧可錯擋。網站若把網址裡的字換過寫法（例如簡繁轉換）再印出來，還是查不到。"""
+    if not u: return False
+    F,vals,G=u; x=flat(q); return (len(x)>=2 and x in F) or any(v in x for v in vals) or not G.isdisjoint(grams(x))
 def verify(e,pubs,ca=None,need=2,need_url=True,at=None):
     """核對一份證物：要有 need 個見證人在差不多的時間、同一個網站看到這句話。
     quote 是字串：要整句出現在頁面的「同一行」裡。quote 是 list：整頁每一行都要一樣。
@@ -275,8 +289,8 @@ def verify(e,pubs,ca=None,need=2,need_url=True,at=None):
                 if need_url: raise Bad("沒交出網址那一半的鑰匙，分不出這句是不是網址自己帶進去的")
             else:
                 path=a; v["url"]="https://"+v["host"]+path
-                F=urltext(path)
-                if any(len(x)>=2 and x in F for x in map(flat,Q)): raise Bad("這句話是網址自己帶進去的，不是網站說的")
+                u=urltext(path)
+                if any(echo(x,u) for x in Q): raise Bad("這句話裡有網址自己帶進去的字，分不出是不是網站說的")
             if whole: hit=bool(Q) and all(Q) and (N==Q if at is None else len(at[v["who"]])==len(Q) and all(i<len(N) and N[i]==x for i,x in zip(at[v["who"]],Q)))
             else: hit=bool(Q[0]) and any(Q[0] in n for n in N)
             if hit: v.update(ok=True,line="" if whole else next(l for l,n in zip(L,N) if Q[0] in n))

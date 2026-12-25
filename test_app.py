@@ -50,7 +50,7 @@ for p in app.PAGES:   # 四個預設頁：真的連出去，改掉重點那一�
     except Exception as x: print("  錯！！",p["name"],repr(x)[:200])
 # ---- 帶走證物：用另一個程式核對 ----
 import subprocess,sys,tempfile,os
-g=app.grab({"url":app.PAGES[2]["url"],"focus":app.PAGES[2]["focus"]}); ev=app.evidence({"id":g["id"]}); E=ev["證物"]; FP=" ".join(ev["指紋"][x] for x in "甲乙丙"); td=tempfile.mkdtemp(); s=g["lines"][g["focus"]]; fake=s.replace("2027","2028"); cp=lambda: json.loads(json.dumps(E)); J=[]
+g=app.grab({"url":app.PAGES[2]["url"],"focus":app.PAGES[2]["focus"]}); ev=app.evidence({"id":g["id"]}); E=ev["證物"]; FP=ev["指紋"]; td=tempfile.mkdtemp(); s=g["lines"][g["focus"]]; fake=s.replace("2027","2028"); cp=lambda: json.loads(json.dumps(E)); J=[]
 def vf(name,e,args,want,has="",no=""): J.append((name,e,args,want,has,no))
 ws=app.RS[g["id"]]["ws"]; lie=lambda d,w: app.bribe(d,w,page=("<p>"+fake+"</p>").encode()); hx=lambda w: w.pub.public_bytes(app.serialization.Encoding.Raw,app.serialization.PublicFormat.Raw).hex()
 vf("真的那句",E,[s,FP],0,"成立"); vf("真的那句，沒給指紋",E,[s],3,"還沒確認"); vf("真的那句，指紋抄錯",E,[s,"0000"+FP[4:]],1,"不一樣"); vf("改過的那句",E,[fake,FP],1)

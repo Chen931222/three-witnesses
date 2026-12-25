@@ -5,6 +5,8 @@ word=["五年"]; Q="老闆：這台保固五年，壞了免費修。"; NEW="老�
 GLUE={"/dtdd":"<dl><dt>老闆：這台保固</dt><dd>九年，壞了免費修。</dd></dl>","/section":"<section>老闆：這台保固</section><section>九年，壞了免費修。</section>","/nop":"<p>老闆：這台保固<p>九年，壞了免費修。","/nest":"<div>老闆：這台保固<div>九年，壞了免費修。</div></div>","/td":"<table><tr><td>老闆：這台保固</td><td>九</td><td>年，壞了免費修。</td></tr></table>"}
 def page(path):
     if path=="/login": return b"Set-Cookie: session=SECRET-LOGIN-123\r\n","<p>"+Q+"</p>"
+    if path.startswith("/two"): v=urllib.parse.parse_qs(path.split("?")[1]); return b"","<p>老闆：這台保固"+v["a"][0]+v["b"][0]+"，壞了免費修。</p>"
+    if path.startswith("/cut"): return b"","<p>搜尋："+urllib.parse.unquote_plus(path.split("q=")[1])[:12]+"</p>"
     if path.startswith("/search"): return b"","<p>搜尋："+urllib.parse.unquote_plus(path.split("q=")[1])+"</p>"
     if path=="/split": return b"","<p>老闆：這台保固</p><p>九年，壞了免費修。</p>"
     if path in GLUE: return b"",GLUE[path]
@@ -72,6 +74,8 @@ for n,f in (("在網址裡夾換行偷加標頭",lambda:cap("/chat HTTP/1.1\r\nH
 print(f"造假測試：抓到 {c}/{len(T)}")
 for n,h in (("十萬個沒關的註解","<!--"*100000),("五十萬個沒關的角括號","<"*500000),("十萬個沒關的 script","<script>"*100000),("十萬個沒關的標籤","<a "*100000),("十萬個沒關的引號","<a x=\""*100000),("二十萬個 <!","<!"*200000),("二十萬個斜線","<a "+"/"*200000),("十萬個沒關的註解橫線","<!--"+"- "*100000),("十萬個屬性等號","<a "+"x= "*100000)):
     t1=time.time(); visible(h); print(f"刁鑽頁面：{n} → {time.time()-t1:.2f} 秒")
+for n,p,qq in (("連同網站自己的字一起引用",enc(NEW),"搜尋："+NEW),("拆成兩個參數","/two?a="+urllib.parse.quote("九")+"&b="+urllib.parse.quote("年"),NEW),("只夾帶一個數字","/two?a=9&b="+urllib.parse.quote("年"),"老闆：這台保固9年，壞了免費修。"),("網站只印前面一段",enc(NEW).replace("/search","/cut"),"搜尋："+NEW[:12])):
+    x=cap(p,qq); r=ok(x); body=norm("".join(visible(unlock(x["證詞"][0],P[x["證詞"][0]["who"]],CA[1])[1]))); print("網址夾帶：",n,"→","擋下" if norm(qq) in body and not r["ok"] and all("網址自己帶進去" in v.get("why","") for v in r["votes"]) else "不對！！ "+str(r["votes"]))
 def tack(d,side,inner):
     """在連線最後多接一筆用正確鑰匙加密的內部訊息，再請見證人簽名。只用來測核對規則。"""
     x=copy.deepcopy(d); _,S=suite(x["p"]); k,iv=opener(x["keys"][("SERVER" if side=="s" else "CLIENT")+"_TRAFFIC_SECRET_0"],S); E=[r for r in records(bytes.fromhex(x["p"][side])) if r[0]==23]
