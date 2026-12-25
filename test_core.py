@@ -1,0 +1,70 @@
+"""核心測試。全部只連這台電腦上自己架的測試網站，最後才開三個公開網頁。"""
+import copy,json,time,urllib.parse,ssl
+from core import *
+word=["五年"]; Q="老闆：這台保固五年，壞了免費修。"; NEW="老闆：這台保固九年，壞了免費修。"
+def page(path):
+    if path=="/login": return b"Set-Cookie: session=SECRET-LOGIN-123\r\n","<p>"+Q+"</p>"
+    if path.startswith("/search"): return b"","<p>搜尋："+urllib.parse.unquote_plus(path.split("q=")[1])+"</p>"
+    if path=="/split": return b"","<p>老闆：這台保固</p><p>九年，壞了免費修。</p>"
+    if path=="/hidden": return b"","<p>老闆：這台保固一年。</p><!-- "+NEW+" -->"
+    return b"",f"<html><head><title>x</title></head><body><p>老闆：這台保固{word[0]}，壞了免費修。</p><p>你：好，那我先匯款。</p></body></html>"
+CA=mkcert("展場測試憑證",ca=True); FA=mkcert("假憑證",ca=True)
+S=Site(mkcert("shop.test",CA),page); F=Site(mkcert("shop.test",FA),page); O=Site(mkcert("other.test",CA),page); X=Site(mkcert("shop.test",CA,days=(-400,-30)),page)
+R={"shop.test":("127.0.0.1",S.port)}; W=[Witness(n,R) for n in "甲乙丙"]; P={w.name:w.pub for w in W}; ok=lambda e,**k:verify(e,P,CA[1],**k)
+cap=lambda path,q,**k:capture(W,"shop.test",path,q,CA[1],**k)
+t0=time.time(); e=cap("/chat?id=7",Q); dt=time.time()-t0; r=ok(e)
+assert r["ok"] and r["n"]==3 and r["votes"][0]["url"]=="https://shop.test/chat?id=7",r
+print(f"真的證物：通過 3/3，{dt:.2f} 秒，檔案 {len(json.dumps(e))//1024} KB")
+print("同一測試頁存證 20 次：通過",sum(ok(cap(f"/{i}",Q))["ok"] for i in range(20)),"/20")
+assert ok(cap("/chat",[Q,"你：好，那我先匯款。"]))["ok"]; print("整頁每一行都比對：通過")
+word[0]="一年"; e1=cap("/chat","老闆：這台保固一年，壞了免費修。"); assert ok(e)["ok"]; print("老闆事後改掉網站：舊證物還是成立")
+T=[]
+def add(n,f):
+    x=copy.deepcopy(e); y=f(x); T.append((n,y or x))
+def q(s): return lambda x:x.update(quote=s)
+def each(f):
+    def g(x):
+        for d in x["證詞"]: f(d)
+    return g
+bw=lambda d:next(w for w in W if w.name==d["who"])
+def br(names,src=e,quote=NEW,**k):
+    x=copy.deepcopy(src); x["quote"]=quote; x["證詞"]=[bribe(d,bw(d),(Q,quote),**k) if d["who"] in names else d for d in x["證詞"]]; return x
+# 一、改內容
+add("把五年改成十年",q("老闆：這台保固十年，壞了免費修。")); add("加一句運費我出",q(Q+"運費我出。")); add("刪掉一半再接",q("老闆：這台保固五年，免費修。")); add("換說話的人",q("你：這台保固五年，壞了免費修。")); add("空白的話",q(""))
+add("整頁比對時刪掉一行",q([Q])); add("整頁比對時把兩行對調",q(["你：好，那我先匯款。",Q]))
+T.append(("把兩行拼成一句沒說過的話",cap("/split",NEW))); T.append(("拿註解裡看不到的字當證據",cap("/hidden",NEW)))
+# 二、動證物
+add("改見證時間",each(lambda d:d["p"].update(t=1))); add("改網站名稱",each(lambda d:d["p"].update(host="bank.test"))); add("改加密資料一個字",each(lambda d:d["p"].update(s=d["p"]["s"][:-9]+("0" if d["p"]["s"][-9]!="0" else "1")+d["p"]["s"][-8:]))); add("砍掉後半段",each(lambda d:d["p"].update(s=d["p"]["s"][:len(d["p"]["s"])//2])))
+add("拿別次的鑰匙",lambda x:[a.update(keys=b["keys"]) for a,b in zip(x["證詞"],e1["證詞"])] and None); add("換成別次的證詞",lambda x:x.update(證詞=e1["證詞"]))
+# 三、見證人
+add("同一個見證人複製三份",lambda x:x.update(證詞=[x["證詞"][0]]*3)); add("只交一個見證人",lambda x:x.update(證詞=x["證詞"][:1])); add("改見證人名字充數",lambda x:x.update(證詞=[x["證詞"][0],{**x["證詞"][0],"who":"乙"}]))
+T.append(("自己架三個假見證人",capture([Witness(n,R) for n in "甲乙丙"],"shop.test","/c","老闆：這台保固一年，壞了免費修。",CA[1])))
+T+=[("收買一個見證人（甲、乙、丙各試一次）",[br(n) for n in "甲乙丙"])]
+# 四、網址和網站
+enc=lambda s:"/search?q="+urllib.parse.quote(s)
+T.append(("把假話塞進搜尋網址",cap(enc(NEW),NEW))); T.append(("塞進網址，再用 &#…; 編碼躲檢查",cap(enc("".join(f"&#{ord(c)};" for c in NEW)),NEW))); T.append(("塞進網址，中間插標籤躲檢查",cap(enc(NEW[:6]+"<b></b>"+NEW[6:]),NEW)))
+x=cap(enc(NEW),NEW); [d["keys"].pop("CLIENT_TRAFFIC_SECRET_0") for d in x["證詞"]]; T.append(("塞進網址，再把看得到網址的那把鑰匙拿掉",x))
+T.append(("同一張憑證的別站頁面冒充（改 Host）",cap("/chat","老闆：這台保固一年，壞了免費修。",hosthdr="other.test")))
+real=ssl.create_default_context
+def loose(*a,**k): c=real(*a,**k); c.check_hostname=False; c.verify_mode=ssl.CERT_NONE; return c
+for srv,nm,qq in ((F,"架假網站","八年"),(O,"用別家網站的真憑證","八年"),(X,"用過期的憑證","八年")):
+    word[0]=qq; bad=[Witness(w.name,{"shop.test":("127.0.0.1",srv.port)}) for w in W]
+    for b,w in zip(bad,W): b.key,b.pub=w.key,w.pub
+    ssl.create_default_context=loose
+    try: T.append((nm,capture(bad,"shop.test","/c",f"老闆：這台保固{qq}，壞了免費修。",CA[1])))
+    finally: ssl.create_default_context=real
+c=0
+for n,x in T:
+    rs=[ok(y) for y in (x if isinstance(x,list) and n.startswith("收買") else [x])]; good=not any(r["ok"] for r in rs); c+=good
+    print("  "+("抓到" if good else "沒抓到！！"),n,"→",next((v.get("why") for v in rs[0]["votes"] if v.get("why")),f"只有 {rs[0]['n']} 個見證人"))
+print(f"造假測試：抓到 {c}/{len(T)}")
+r=ok(br("甲",quote=Q,t=e["證詞"][0]["p"]["t"]-10**7)); print("收買一個只改時間：",f"內容仍通過，時間還是另外兩個見證人的（{r['n']}/3）" if r["ok"] and r["time"]==when(e["證詞"][1]["p"]["t"]) else "時間被改掉了！！")
+print("極限：三個收買兩個 →","騙得過" if ok(br("甲乙"))["ok"] else "抓到")
+word[0]="一年"; el=cap("/chat","老闆：這台保固一年，壞了免費修。",cookie="login=abcdef999"); j=json.dumps(el)
+print("登入模式：證物裡找得到 cookie：",("abcdef999" in j) or (b"abcdef999".hex() in j),"；交出的鑰匙解得開「我→網站」那一半：","CLIENT_TRAFFIC_SECRET_0" in el["證詞"][0]["keys"],"；一般核對：","通過" if ok(el)["ok"] else "不收（看不到網址）","；放寬後：","通過" if ok(el,need_url=False)["ok"] else "不過")
+try: cap("/login","x",cookie="login=abcdef999"); print("回應帶 Set-Cookie：沒擋！！")
+except Bad as x: print("回應帶 Set-Cookie：拒絕匯出")
+for h,p,s in (("www.ptt.cc","/bbs/Bank_Service/M.1767189742.A.A29.html","結果一銀行內互轉 自己對方都只能打4個字 反而受限更多"),("sitcon.org","/2027/cfp/demo/","送出後仍可在截止前隨時修改稿件"),("example.com","/","This domain is for use in")):
+    try:
+        w3=[Witness(n) for n in "甲乙丙"]; t=time.time(); x=capture(w3,h,p,s); r=verify(x,{w.name:w.pub for w in w3}); print("真實網站",h,"通過" if r["ok"] else "沒過",f"{r['n']}/3 {time.time()-t:.1f} 秒",r["votes"][0].get("why",""))
+    except Exception as z: print("真實網站",h,"失敗",z)
