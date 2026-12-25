@@ -30,7 +30,7 @@ class Site:
     def one(s,c):
         try:
             t=s.ctx.wrap_socket(c,server_side=True); path=t.recv(65536).decode().split()[1]; extra,body=s.page(path); body=body.encode()
-            t.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"+extra+b"Connection: close\r\nContent-Length: %d\r\n\r\n"%len(body)+body); t.unwrap(); t.close()
+            t.sendall(b"HTTP/1.1 200 OK\r\n"+(b"" if b"Content-Type" in extra else b"Content-Type: text/html; charset=utf-8\r\n")+extra+b"Connection: close\r\nContent-Length: %d\r\n\r\n"%len(body)+body); t.unwrap(); t.close()
         except Exception: pass
 
 # ---------- 見證人 ----------
@@ -160,7 +160,7 @@ def unlock(d,pub,ca=None):
                 except Exception: pass
         try: PolicyBuilder().time(T).store(Store(rs)).build_server_verifier(x509.DNSName(p["host"])).verify(certs[0],certs[1:])
         except Exception: raise Bad("這個網站的憑證不可信")
-    head,_,body=app.partition(b"\r\n\r\n"); low=head.lower(); m=re.search(rb"content-length: *(\d+)",low)
+    head,_,body=app.partition(b"\r\n\r\n"); low=head.lower(); m=re.search(rb"(?m)^content-length: *(\d+)",low)
     if m and int(m[1])!=len(body): raise Bad("頁面不完整")
     if b"transfer-encoding: chunked" in low: body=dechunk(body)
     if len(body)>BIG: raise Bad("頁面太大")
@@ -201,7 +201,7 @@ def when(t): return time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(t))
 _NAME=re.compile(r"[a-zA-Z][^\s/>]*+")
 _ATTR=re.compile(r'''(?>[\s/]++|[^\s/>=]++(?:\s*+=\s*+(?>"[^"]*+"|'[^']*+'|[^\s>"'][^\s>]*+|(?=>)))?+)*+>''')   # 引號只在 = 後面才算數
 _RAW={n:re.compile("</"+n+r"(?=[\s/>])",re.I) for n in ("script","style","title","textarea","noscript","template")}
-_BR={"p","div","li","tr","h1","h2","h3","h4","h5","h6"}
+_BR=set("address article aside blockquote body button caption center dd details dialog div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li main menu nav ol optgroup option p pre search section select summary table tbody td tfoot th thead tr ul".split())   # 這些標籤前後都換行，免得兩格的字黏成一句
 def visible(h):
     """把網頁變成人看得到的一行一行字。註解和 script、style、title 等裡面的字不算。
     手寫的簡化版，一路往前掃、不回頭；遇到沒關好的註解或標籤，後面全部不算。跟瀏覽器不保證完全一樣。"""
@@ -231,15 +231,15 @@ def visible(h):
         m=_ATTR.match(h,n.end())
         if not m: break
         i=m.end(); name=n[0].lower()
-        if end:
-            if name in _BR: out.append("\n")
-        elif name=="br": out.append("\n")
-        elif name in _RAW:
+        if name in _BR or name=="br": out.append("\n")
+        elif not end and name in _RAW:
             e=_RAW[name].search(h,i); m=_ATTR.match(h,e.end()) if e else None
             if not m: break
             i=m.end()
     return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in html.unescape("".join(out)).split("\n")) if x]
-norm=lambda s: re.sub(r"\s+","",s)
+norm=lambda s: re.sub(r"(?<![0-9A-Za-z]) | (?![0-9A-Za-z])","",re.sub(r"\s+"," ",s.strip()))   # 空白不算，但英數字中間的要留（「1 15」和「11 5」不一樣）
+flat=lambda s: re.sub(r"\s+","",s).casefold()   # 查網址用：空白和大小寫都不管
+def stamp(pub): h=hashlib.sha256(pub.public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)).hexdigest(); return h[:4]+" "+h[4:8]+" "+h[8:12]
 
 def capture(ws,host,path,quote,ca=None,cookie=None,hosthdr=None,_extra=""):
     """存證：同一頁分別透過每個見證人開一次。quote 可以是一句話，也可以是整頁每一行（list）。"""
@@ -258,15 +258,12 @@ def urltext(path):
     """網址解開後的樣子。帶角括號的一律不收，免得用標籤躲檢查。"""
     U=urllib.parse.unquote_plus(urllib.parse.unquote_plus(path)); V=html.unescape(U)
     if any(c in t for c in "<>" for t in (path,U,V)): raise Bad("網址裡帶了角括號，分不出頁面上的字是不是它帶進去的")
-    return "\n".join(norm(t) for t in (path,U,V))
-def within(Q,N):
-    """Q 的每一行是不是照順序出現在 N 裡（中間可以隔著別的行）。"""
-    it=iter(N); return all(q in it for q in Q)
-def verify(e,pubs,ca=None,need=2,need_url=True,sub=False):
+    return "\n".join(flat(t) for t in (path,U,V))
+def verify(e,pubs,ca=None,need=2,need_url=True,at=None):
     """核對一份證物：要有 need 個見證人在差不多的時間、同一個網站看到這句話。
     quote 是字串：要整句出現在頁面的「同一行」裡。quote 是 list：整頁每一行都要一樣。
     need_url=False 才接受看不到網址的證物（登入後的頁面），這種證物比較弱。
-    sub=True：quote 是 list 時，每一行都要是頁面上完整的一行，而且照順序出現；中間可以隔著沒列出來的行。"""
+    at={見證人:[第幾行,…]}：quote 是 list 時，每一句都要剛好是那個見證人看到的第幾行，一字不差。"""
     votes=[];seen=set(); q=e.get("quote"); whole=isinstance(q,list); Q=[norm(str(x)) for x in q] if whole else [norm(str(q or ""))]
     for d in e.get("證詞",[]):
         v={"who":str(d.get("who")),"ok":False}; votes.append(v)
@@ -279,8 +276,8 @@ def verify(e,pubs,ca=None,need=2,need_url=True,sub=False):
             else:
                 path=a; v["url"]="https://"+v["host"]+path
                 F=urltext(path)
-                if any(len(x)>=2 and x in F for x in Q): raise Bad("這句話是網址自己帶進去的，不是網站說的")
-            if whole: hit=bool(Q) and all(Q) and (N==Q or (sub and within(Q,N)))
+                if any(len(x)>=2 and x in F for x in map(flat,Q)): raise Bad("這句話是網址自己帶進去的，不是網站說的")
+            if whole: hit=bool(Q) and all(Q) and (N==Q if at is None else len(at[v["who"]])==len(Q) and all(i<len(N) and N[i]==x for i,x in zip(at[v["who"]],Q)))
             else: hit=bool(Q[0]) and any(Q[0] in n for n in N)
             if hit: v.update(ok=True,line="" if whole else next(l for l,n in zip(L,N) if Q[0] in n))
             else: v.update(why="這個時候網站送出的不是這句",line="" if whole else max(L,key=lambda l:difflib.SequenceMatcher(None,norm(l),Q[0]).ratio(),default=""))

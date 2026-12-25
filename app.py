@@ -29,46 +29,66 @@ def real(b):
     _,host,to,path=target(b["url"]); ws=[Witness(n,{host:to}) for n in "甲乙丙"]
     r=verify(capture(ws,host,path,str(b["quote"])[:200]),{w.name:w.pub for w in ws})
     return {"ok":r["ok"],"n":r["n"],"line":r["line"],"votes":[{k:v.get(k) for k in ("who","ok","why","time","url")} for v in r["votes"]]}
-RS={}   # 主畫面現在這一份真網站的存證
+RS={}   # 主畫面的存證，最多留 6 份（兩個分頁同時開也不會互相蓋掉）
 def common(LL,F=""):
-    """三份頁面裡順序一致的行。先丟掉太長的、網址裡本來就有的字（那種字分不出是不是網站說的），
-    每份最多看前 1500 行，再比對；最後最多列 400 行。先限制再比對，行數再多的頁面也不會卡住。"""
-    LL=[[l for l in o[:20000] if len(l)<=200 and not (len(norm(l))>=2 and norm(l) in F)][:1500] for o in LL]; L=LL[0]
-    for o in LL[1:]:
-        m=difflib.SequenceMatcher(None,[norm(x) for x in L],[norm(x) for x in o],autojunk=False); L=[x for i,_,n in m.get_matching_blocks() for x in L[i:i+n]]
-    return L[:400]
+    """三份頁面裡順序一致的行，回傳（每一行的字，每個見證人那份裡的第幾行）。
+    先丟掉太長的、網址裡本來就有的字（那種字分不出是不是網站說的），每份最多看前 1500 行，再比對；最後最多列 400 行。
+    先限制再比對，行數再多的頁面也不會卡住。"""
+    A=[[(i,l) for i,l in enumerate(o[:20000]) if len(l)<=200 and not (len(flat(l))>=2 and flat(l) in F)][:1500] for o in LL]; R=[(l,[i]) for i,l in A[0]]
+    for o in A[1:]:
+        m=difflib.SequenceMatcher(None,[norm(l) for l,_ in R],[norm(l) for _,l in o],autojunk=False); R=[(R[x+k][0],R[x+k][1]+[o[y+k][0]]) for x,y,n in m.get_matching_blocks() for k in range(n)]
+    R=R[:400]; return [l for l,_ in R],[list(c) for c in zip(*(p for _,p in R))]
 def take(url,host,to,path,ca=None):
     """三個見證人各自去開這一頁，留下證詞；把三個人都看到、順序也一樣的字，一行一行列出來給觀眾改。"""
-    ws=[Witness(n,{host:to}) for n in "甲乙丙"]; e=capture(ws,host,path,None,ca); pubs={w.name:w.pub for w in ws}
+    ws=[Witness(n,{host:to}) for n in "甲乙丙"]; F=urltext(path); e=capture(ws,host,path,None,ca); pubs={w.name:w.pub for w in ws}
     if len(e["證詞"])<3: raise Bad("有一個見證人沒連上，請再按一次")
-    F=urltext(path); lines=common([visible(unlock(d,pubs[d["who"]],ca)[1]) for d in e["證詞"]],F)
+    LL=[]
+    for d in e["證詞"]:
+        head,body=unlock(d,pubs[d["who"]],ca); st=(head.split(None,2)+["",""])[1]
+        if st[:1]=="3": raise Bad("這個網址會轉到別頁，請貼轉過去之後的網址")
+        if st!="200": raise Bad(f"網站沒有給這一頁（代碼 {st[:3]}）")
+        m=re.search(r"(?im)^content-type:[^\r\n]*charset=[\"']?([\w-]+)",head) or re.search(r"(?i)<meta[^>]{0,200}charset=[\"']?([\w-]+)",body[:3000])
+        if m and m[1].lower() not in ("utf-8","utf8"): raise Bad(f"這一頁的文字編碼是 {m[1][:20]}，還不支援")
+        LL.append(visible(body))
+    lines,at=common(LL,F)
     if not lines: raise Bad("這一頁沒有抓得到的字，它的內容可能要靠程式才載得出來")
-    with lock: RS.clear(); RS.update(id=secrets.token_hex(8),url=url,host=host,at=time.time(),e=e,ws=ws,pubs=pubs,ca=ca,lines=lines)
+    r=dict(id=secrets.token_hex(8),url=url,host=host,made=time.time(),e=e,ws=ws,pubs=pubs,ca=ca,lines=lines,at={d["who"]:a for d,a in zip(e["證詞"],at)},full={d["who"]:o for d,o in zip(e["證詞"],LL)})
+    with lock:
+        RS[r["id"]]=r
+        while len(RS)>6: RS.pop(next(iter(RS)))
+    return r
+def got(b):
+    with lock: r=RS.get(str(b.get("id")))
+    if not r: raise Bad("這份存證已經清掉了，請重新存證")
+    return r
 def grab(b):
     url,host,to,path=target(b["url"])
-    if RS.get("url")!=url or time.time()-RS["at"]>20: take(url,host,to,path)   # 同一頁 20 秒內不重抓，不要一直打別人的網站
-    r=dict(RS); L=r["lines"]; kw=str(b.get("focus") or ""); f=next((i for i,l in enumerate(L) if kw and kw in l and len(l)>=6),None)
+    with lock: r=next((x for x in reversed(list(RS.values())) if x["url"]==url and time.time()-x["made"]<=20),None)   # 同一頁 20 秒內不重抓，不要一直打別人的網站
+    r=r or take(url,host,to,path); L=r["lines"]; kw=str(b.get("focus") or ""); k=L.index(kw)+1 if kw in L else 0   # 剛好是一行小標題，就從它下面找
+    f=next((i for i,l in enumerate(L) if i>=k and len(l)>=(10 if k else 6) and kw and (k or kw in l)),None)
     if f is None: f=next((i for i,l in enumerate(L) if len(l)>=14),0)
     return {"id":r["id"],"url":r["url"],"host":r["host"],"time":when(r["e"]["證詞"][0]["p"]["t"]),"lines":L,"focus":f}
 def judge(b):
     """觀眾改了幾句，拿整頁（改過的版本）去跟三個見證人的證詞對。
-    每一行都要是網站送出的完整一行，而且順序一樣；只對上半句、或把別行的字搬過來，都不算。"""
-    r=dict(RS)
-    if not r or b.get("id")!=r["id"]: raise Bad("這份存證已經換掉了，請重新存證")
-    L=r["lines"]; ed={}
+    每一句都要剛好是網站送出的那一行，位置也要一樣；只對上半句、或把別行的字搬過來，都不算。"""
+    r=got(b); L=r["lines"]; ed={}
     for i,t in list((b.get("edits") or {}).items())[:50]:
         i=int(i); t=re.sub(r"\s+"," ",str(t)).strip()[:200]
-        if 0<=i<len(L) and t and norm(t)!=norm(L[i]): ed[i]=t
+        if 0<=i<len(L) and norm(t)!=norm(L[i]): ed[i]=t
     if len(ed)>5: raise Bad("一次最多改五句")
     C=[ed.get(i,l) for i,l in enumerate(L)]; br=[x for x in b.get("bribed",[]) if x in r["pubs"]] if ed else []; T=[]
-    fake=("<!doctype html><meta charset=utf-8><body>"+"".join("<p>"+html.escape(c,quote=False)+"</p>" for c in C)+"</body>").encode()
     for d in r["e"]["證詞"]:
         if d["who"] in br:   # 被收買的見證人：照觀眾改過的樣子，整頁重做一份假的
-            try: d=bribe(d,next(w for w in r["ws"] if w.name==d["who"]),page=fake)
+            at=r["at"][d["who"]]; P2=r["full"][d["who"]][:at[-1]+1]
+            for i,t in ed.items(): P2[at[i]]=t
+            try: d=bribe(d,next(w for w in r["ws"] if w.name==d["who"]),page=("<!doctype html><meta charset=utf-8><body>"+"".join("<p>"+html.escape(c,quote=False)+"</p>" for c in P2)+"</body>").encode())
             except Bad: pass
         T.append(d)
-    R=verify({"quote":C,"證詞":T},r["pubs"],r["ca"],sub=True)
+    R=verify({"quote":C,"證詞":T},r["pubs"],r["ca"],at=r["at"])
     return {"ok":R["ok"],"n":R["n"],"changed":sorted(ed),"true":{i:L[i] for i in ed},"votes":[{k:v.get(k) for k in ("who","ok","why","time")} for v in R["votes"]]}
+def evidence(b):
+    """給觀眾帶走的證物：見證人原本的證詞（不含收買後的假貨）和公鑰，用 verify.py 核對。"""
+    r=got(b); return {"檔名":"證物_"+r["host"]+".json","指紋":{n:stamp(k) for n,k in r["pubs"].items()},"證物":{"格式":r["e"]["格式"],"網址":r["url"],"見證人公鑰":{n:k.public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw).hex() for n,k in r["pubs"].items()},"證詞":r["e"]["證詞"]}}
 def reset(b): now[:]=CHAT; saved.update(e=keep(),chat=list(now)); return state()
 def later(b):
     for i,t in LATER.items(): now[i]=(now[i][0],t)
@@ -82,11 +102,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if s.path.split("?")[0]=="/" and s.local(): s.out(200,index(),"text/html")
         else: s.out(404,b"","text/plain")
     def do_POST(s):
-        f={"/state":state,"/check":check,"/real":real,"/reset":reset,"/later":later,"/grab":grab,"/judge":judge,"/pages":lambda b:PAGES}.get(s.path); n=int(s.headers.get("Content-Length") or 0)
+        f={"/state":state,"/check":check,"/real":real,"/reset":reset,"/later":later,"/grab":grab,"/judge":judge,"/evidence":evidence,"/pages":lambda b:PAGES}.get(s.path); n=int(s.headers.get("Content-Length") or 0)
         if not f or not s.local() or n>50000 or s.headers.get("Content-Type")!="application/json": return s.out(404,b"","text/plain")
         try:
-            b=json.loads(s.rfile.read(n) or b"{}")
-            if f in (real,grab,judge) or s.path=="/pages": r=f(b)
+            b=json.loads(json.dumps(json.loads(s.rfile.read(n) or b"{}"),ensure_ascii=False).encode("utf8","ignore"))   # 被切成半個的表情符號丟掉
+            if f in (real,grab,judge,evidence) or s.path=="/pages": r=f(b)
             else:
                 with lock: r=f(b)
         except Bad as x: r={"error":str(x)}

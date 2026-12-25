@@ -2,10 +2,12 @@
 import copy,json,time,urllib.parse,ssl
 from core import *
 word=["五年"]; Q="老闆：這台保固五年，壞了免費修。"; NEW="老闆：這台保固九年，壞了免費修。"
+GLUE={"/dtdd":"<dl><dt>老闆：這台保固</dt><dd>九年，壞了免費修。</dd></dl>","/section":"<section>老闆：這台保固</section><section>九年，壞了免費修。</section>","/nop":"<p>老闆：這台保固<p>九年，壞了免費修。","/nest":"<div>老闆：這台保固<div>九年，壞了免費修。</div></div>","/td":"<table><tr><td>老闆：這台保固</td><td>九</td><td>年，壞了免費修。</td></tr></table>"}
 def page(path):
     if path=="/login": return b"Set-Cookie: session=SECRET-LOGIN-123\r\n","<p>"+Q+"</p>"
     if path.startswith("/search"): return b"","<p>搜尋："+urllib.parse.unquote_plus(path.split("q=")[1])+"</p>"
     if path=="/split": return b"","<p>老闆：這台保固</p><p>九年，壞了免費修。</p>"
+    if path in GLUE: return b"",GLUE[path]
     if path=="/attr": return b"","<p>老闆：這台保固一年。</p><a title=\"x>"+NEW+"\">連結</a>"
     if path=="/scriptx": return b"","<p>老闆：這台保固一年。</p><script>var a=\"</scriptx><p>"+NEW+"</p>\";</script>"
     if path=="/header": return b"","<head><script>var a=\"</head><p>"+NEW+"</p>\";</script></head><p>老闆：這台保固一年。</p>"
@@ -36,7 +38,7 @@ def br(names,src=e,quote=NEW,**k):
 # 一、改內容
 add("把五年改成十年",q("老闆：這台保固十年，壞了免費修。")); add("加一句運費我出",q(Q+"運費我出。")); add("刪掉一半再接",q("老闆：這台保固五年，免費修。")); add("換說話的人",q("你：這台保固五年，壞了免費修。")); add("空白的話",q(""))
 add("整頁比對時刪掉一行",q([Q])); add("整頁比對時把兩行對調",q(["你：好，那我先匯款。",Q]))
-T.append(("把兩行拼成一句沒說過的話",cap("/split",NEW))); T.append(("把字藏在標籤的屬性裡",cap("/attr",NEW))); T.append(("把字藏在 script 裡，用 </scriptx> 假裝結束",cap("/scriptx",NEW))); T.append(("把字藏在 head 的 script 裡，用 </head> 假裝結束",cap("/header",NEW))); T.append(("把字藏在沒關的引號後面",cap("/quote",NEW))); T.append(("拿註解裡看不到的字當證據",cap("/hidden",NEW)))
+T.append(("把兩行拼成一句沒說過的話",cap("/split",NEW))); T+=[("把兩格的字黏成一句（"+n+"）",cap(p,NEW)) for n,p in (("名詞和解釋","/dtdd"),("兩個區塊","/section"),("沒寫結尾的段落","/nop"),("包在裡面的區塊","/nest"),("表格的格子","/td"))]; T.append(("把字藏在標籤的屬性裡",cap("/attr",NEW))); T.append(("把字藏在 script 裡，用 </scriptx> 假裝結束",cap("/scriptx",NEW))); T.append(("把字藏在 head 的 script 裡，用 </head> 假裝結束",cap("/header",NEW))); T.append(("把字藏在沒關的引號後面",cap("/quote",NEW))); T.append(("拿註解裡看不到的字當證據",cap("/hidden",NEW)))
 # 二、動證物
 add("改見證時間",each(lambda d:d["p"].update(t=1))); add("改網站名稱",each(lambda d:d["p"].update(host="bank.test"))); add("改加密資料一個字",each(lambda d:d["p"].update(s=d["p"]["s"][:-9]+("0" if d["p"]["s"][-9]!="0" else "1")+d["p"]["s"][-8:]))); add("砍掉後半段",each(lambda d:d["p"].update(s=d["p"]["s"][:len(d["p"]["s"])//2])))
 add("拿別次的鑰匙",lambda x:[a.update(keys=b["keys"]) for a,b in zip(x["證詞"],e1["證詞"])] and None); add("換成別次的證詞",lambda x:x.update(證詞=e1["證詞"]))
@@ -70,6 +72,15 @@ for n,f in (("在網址裡夾換行偷加標頭",lambda:cap("/chat HTTP/1.1\r\nH
 print(f"造假測試：抓到 {c}/{len(T)}")
 for n,h in (("十萬個沒關的註解","<!--"*100000),("五十萬個沒關的角括號","<"*500000),("十萬個沒關的 script","<script>"*100000),("十萬個沒關的標籤","<a "*100000),("十萬個沒關的引號","<a x=\""*100000),("二十萬個 <!","<!"*200000),("二十萬個斜線","<a "+"/"*200000),("十萬個沒關的註解橫線","<!--"+"- "*100000),("十萬個屬性等號","<a "+"x= "*100000)):
     t1=time.time(); visible(h); print(f"刁鑽頁面：{n} → {time.time()-t1:.2f} 秒")
+def tack(d,side,inner):
+    """在連線最後多接一筆用正確鑰匙加密的內部訊息，再請見證人簽名。只用來測核對規則。"""
+    x=copy.deepcopy(d); _,S=suite(x["p"]); k,iv=opener(x["keys"][("SERVER" if side=="s" else "CLIENT")+"_TRAFFIC_SECRET_0"],S); E=[r for r in records(bytes.fromhex(x["p"][side])) if r[0]==23]
+    for st in range(len(E)):
+        try: k.decrypt(iv.to_bytes(12,"big"),E[st][2],E[st][1]); break
+        except Exception: continue
+    hd=b"\x17\x03\x03"+struct.pack(">H",len(inner)+16); x["p"][side]+=(hd+k.encrypt((iv^(len(E)-st)).to_bytes(12,"big"),inner,hd)).hex(); x["sig"]=bw(d).sign(x["p"]); return x
+for n,side,inner,want in (("網站那一半多一張下次連線用的票（正常，應該要過）","s",b"\x04\0\0\x01\0\x16",None),("網站那一半中途換鑰匙","s",b"\x18\0\0\x01\0\x16","連線中途換過鑰匙，不收"),("使用者那一半中途換鑰匙","c",b"\x18\0\0\x01\0\x16","連線中途換過鑰匙，不收")):
+    r=ok({**e,"證詞":[tack(d,side,inner) for d in e["證詞"]]}); good=r["ok"] if want is None else (not r["ok"] and all(v.get("why")==want for v in r["votes"])); print("換鑰匙規則：",n,"→","符合預期" if good else "不對！！ "+str(r["votes"]))
 r=ok(br("甲",quote=Q,t=e["證詞"][0]["p"]["t"]-10**7)); print("收買一個只改時間：",f"內容仍通過，時間還是另外兩個見證人的（{r['n']}/3）" if r["ok"] and r["time"]==when(e["證詞"][1]["p"]["t"]) else "時間被改掉了！！")
 print("極限：三個收買兩個 →","騙得過" if ok(br("甲乙"))["ok"] else "抓到")
 word[0]="一年"; el=cap("/chat","老闆：這台保固一年，壞了免費修。",cookie="login=abcdef999"); j=json.dumps(el)
