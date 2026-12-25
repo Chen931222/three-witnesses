@@ -1,7 +1,7 @@
 """截圖是你 P 的 — 核心。
 見證人自己連到網站，站在使用者和網站中間，只看得到加密過的資料，原封不動記下來、蓋時間、簽名。
 事後使用者只交出「網站→我」那一半的鑰匙，任何人都能自己解開核對。三個見證人裡兩個對得上才算。"""
-import urllib.parse,socket,ssl,threading,json,hashlib,hmac,time,os,datetime,copy,struct,re,html,tempfile,difflib,ipaddress
+import urllib.parse,shutil,socket,ssl,threading,json,hashlib,hmac,time,os,datetime,copy,struct,re,html,tempfile,difflib,ipaddress
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes,serialization
@@ -54,15 +54,18 @@ class Witness:
             p={"host":host,"t":int(time.time()),"c":bytes(rec["c"]).hex(),"s":bytes(rec["s"]).hex()}; out.update(p=p,sig=s.sign(p)); done.set()
         threading.Thread(target=go,daemon=True).start(); return l.getsockname()[1],done,out
 
-def fetch(w,host,path,ca=None,cookie=None,hosthdr=None):
-    """使用者透過一個見證人開一次網頁，回傳一份證詞。"""
-    port,done,out=w.session(host); fd,kl=tempfile.mkstemp(suffix=".key"); os.close(fd); os.remove(kl); t=ctx=None; K={}
+REQ={"user-agent":"Mozilla/5.0","accept":"text/html","accept-encoding":"identity","connection":"close"}   # 存證程式固定送的標頭
+def fetch(w,host,path,ca=None,cookie=None,hosthdr=None,_extra=""):
+    """使用者透過一個見證人開一次網頁，回傳一份證詞。（_extra 只給測試用）"""
+    name=r"[A-Za-z0-9.-]{1,253}"
+    if not re.fullmatch(r"/[!-~]{0,2000}",path) or path.startswith("//") or not re.fullmatch(name,host) or not re.fullmatch(name,hosthdr or host) or re.search(r"[\r\n]",cookie or ""): raise Bad("網址裡有不能用的字")
+    port,done,out=w.session(host); td=tempfile.mkdtemp(); kl=os.path.join(td,"k"); t=ctx=None; K={}   # mkdtemp 的資料夾只有自己讀得到
     try:
         ctx=ssl.create_default_context()
         if ca: ctx.load_verify_locations(cadata=ca)
         ctx.minimum_version=ssl.TLSVersion.TLSv1_3; ctx.keylog_filename=kl
         t=ctx.wrap_socket(socket.create_connection(("127.0.0.1",port),timeout=15),server_hostname=host)
-        t.sendall((f"GET {path} HTTP/1.1\r\nHost: {hosthdr or host}\r\n"+(f"Cookie: {cookie}\r\n" if cookie else "")+"User-Agent: Mozilla/5.0\r\nAccept: text/html\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n").encode())
+        t.sendall((f"GET {path} HTTP/1.1\r\nHost: {hosthdr or host}\r\n"+(f"Cookie: {cookie}\r\n" if cookie else "")+_extra+"User-Agent: Mozilla/5.0\r\nAccept: text/html\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n").encode())
         try:
             while t.recv(65536): pass
         except OSError: pass
@@ -72,9 +75,7 @@ def fetch(w,host,path,ca=None,cookie=None,hosthdr=None):
             # 有登入時，「我→網站」那一半的鑰匙絕對不交；沒登入才交，讓核對的人看得到是哪個網址
             if len(a)==3 and a[0] in ("SERVER_HANDSHAKE_TRAFFIC_SECRET","SERVER_TRAFFIC_SECRET_0")+(() if cookie else ("CLIENT_TRAFFIC_SECRET_0",)): K[a[0]]=a[2]
     finally:
-        t=ctx=None; import gc; gc.collect()   # 不管成功失敗，鑰匙檔都要刪掉
-        try: os.remove(kl)
-        except OSError: pass
+        t=ctx=None; import gc; gc.collect(); shutil.rmtree(td,ignore_errors=True)   # 不管成功失敗，鑰匙檔都要刪掉
     return {"who":w.name,"p":out["p"],"sig":out["sig"],"keys":K}
 
 # ---------- 核對 ----------
@@ -97,6 +98,16 @@ SUITES={b"\x13\x01":(AESGCM,16,"sha256"),b"\x13\x02":(AESGCM,32,"sha384"),b"\x13
 def suite(p):
     sh=[d for t,_,d in records(bytes.fromhex(p["s"])) if t==22][0]; return sh,SUITES[sh[39+sh[38]:41+sh[38]]]
 def opener(sec,S): A,kl,h=S; s=bytes.fromhex(sec); return A(xp(s,b"key",kl,h)),int.from_bytes(xp(s,b"iv",12,h),"big")
+BIG=1_000_000
+def dechunk(r):
+    o=[];i=0
+    while True:
+        j=r.find(b"\r\n",i); m=re.fullmatch(rb"([0-9A-Fa-f]{1,8})(;[^\r\n]*)?",r[i:j]) if j>=0 else None
+        if not m: raise Bad("頁面不完整")
+        n=int(m[1],16); i=j+2
+        if n==0: return b"".join(o)
+        if i+n+2>len(r) or r[i+n:i+n+2]!=b"\r\n": raise Bad("頁面不完整")
+        o.append(r[i:i+n]); i+=n+2
 def unlock(d,pub,ca=None):
     """核對一份證詞。過了就回傳網站當時送出的完整回應。ca=None 用這台電腦信任的憑證機構。"""
     p=d["p"]
@@ -147,15 +158,8 @@ def unlock(d,pub,ca=None):
         except Exception: raise Bad("這個網站的憑證不可信")
     head,_,body=app.partition(b"\r\n\r\n"); low=head.lower(); m=re.search(rb"content-length: *(\d+)",low)
     if m and int(m[1])!=len(body): raise Bad("頁面不完整")
-    if b"transfer-encoding: chunked" in low:
-        o=b"";r=body
-        while True:
-            n,_,r=r.partition(b"\r\n")
-            try: n=int(n.split(b";")[0],16)
-            except ValueError: raise Bad("頁面不完整")
-            if n==0: break
-            o+=r[:n]; r=r[n+2:]
-        body=o
+    if b"transfer-encoding: chunked" in low: body=dechunk(body)
+    if len(body)>BIG: raise Bad("頁面太大")
     return head.decode("latin1"),body.decode("utf8","replace")
 def asked(d):
     """使用者當時要的是哪個網站的哪個網址。沒交出「我→網站」那一半鑰匙就看不到，回傳 None。"""
@@ -169,24 +173,52 @@ def asked(d):
             continue
         seq+=1
         if x[-1]==23: out+=x[:-1]
-    try:
-        head=out.split(b"\r\n\r\n")[0].decode("latin1").split("\r\n"); path=head[0].split()[1]
-        hosts=[l.split(":",1)[1].strip().lower() for l in head[1:] if l.lower().startswith("host:")]
-    except Exception: raise Bad("看不出當時開的是哪個網址")
-    if len(hosts)!=1: raise Bad("看不出當時開的是哪個網站")
-    return path,hosts[0]
+    X="交出來的要求不是存證程式送的那一種"; host=str(d["p"]["host"]).lower()
+    try: txt=out.decode("ascii")
+    except UnicodeDecodeError: raise Bad(X)
+    if not txt.endswith("\r\n\r\n") or txt.count("\r\n\r\n")!=1: raise Bad(X)   # 只能有一個要求，後面不能再接東西
+    L=txt[:-4].split("\r\n"); m=re.fullmatch(r"GET (/[!-~]{0,2000}) HTTP/1\.1",L[0])
+    if not m or m[1].startswith("//") or any("\r" in l or "\n" in l for l in L): raise Bad(X)
+    H={}
+    for l in L[1:]:
+        k,sep,v=l.partition(": ")
+        if not sep or not re.fullmatch(r"[A-Za-z-]+",k) or k.lower() in H: raise Bad(X)
+        H[k.lower()]=v.lower() if k.lower()=="host" else v
+    if {k:v for k,v in H.items() if k!="host"}!=REQ or "host" not in H: raise Bad(X)
+    if H["host"]!=host: raise Bad("當時要的是別的網站的頁面")
+    return m[1]
 def when(t): return time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(t))
+_TAG=re.compile(r"""(?:[^>"']|"[^"]*"|'[^']*')*>"""); _NAME=re.compile(r"/?[a-zA-Z][a-zA-Z0-9]*"); _END={n:re.compile("</"+n,re.I) for n in ("script","style","head")}
+_BR={"br","/p","/div","/li","/tr","/h1","/h2","/h3","/h4","/h5","/h6"}
 def visible(h):
-    """把網頁變成人看得到的一行一行字。"""
-    h=re.sub(r"(?s)<!--.*?-->"," ",h); h=re.sub(r"(?is)<(script|style|head)\b.*?</\1>"," ",h); h=re.sub(r"(?i)<(br|/p|/div|/li|/h\d|/tr)[^>]*>","\n",h); h=html.unescape(re.sub(r"<[^>]+>","",h))
-    return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in h.split("\n")) if x]
+    """把網頁變成人看得到的一行一行字。註解、script、style、head 裡的字不算。
+    一路往前掃、不回頭；遇到沒關好的註解或標籤，後面全部不算。"""
+    if len(h)>BIG: raise Bad("頁面太大")
+    out=[];i=0
+    while True:
+        j=h.find("<",i)
+        if j<0: out.append(h[i:]); break
+        out.append(h[i:j])
+        if h.startswith("<!--",j):
+            k=h.find("-->",j+4)
+            if k<0: break
+            i=k+3; continue
+        m=_TAG.match(h,j+1)
+        if not m: break
+        i=m.end(); n=_NAME.match(h,j+1); name=n[0].lower() if n else ""
+        if name in _END:
+            e=_END[name].search(h,i); k=h.find(">",e.end()) if e else -1
+            if k<0: break
+            i=k+1
+        elif name in _BR: out.append("\n")
+    return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in html.unescape("".join(out)).split("\n")) if x]
 norm=lambda s: re.sub(r"\s+","",s)
 
-def capture(ws,host,path,quote,ca=None,cookie=None,hosthdr=None):
+def capture(ws,host,path,quote,ca=None,cookie=None,hosthdr=None,_extra=""):
     """存證：同一頁分別透過每個見證人開一次。quote 可以是一句話，也可以是整頁每一行（list）。"""
     out=[None]*len(ws); capem=ca.public_bytes(PEM).decode() if ca is not None else None
     def one(i):
-        try: out[i]=fetch(ws[i],host,path,capem,cookie,hosthdr)
+        try: out[i]=fetch(ws[i],host,path,capem,cookie,hosthdr,_extra)
         except Exception: pass
     T=[threading.Thread(target=one,args=(i,)) for i in range(len(ws))]; [t.start() for t in T]; [t.join(25) for t in T]; ok=[d for d in out if d]
     if len(ok)<2: raise Bad("連不上這個網站，或它不支援 TLS 1.3")
@@ -210,8 +242,7 @@ def verify(e,pubs,ca=None,need=2,need_url=True):
             if a is None:
                 if need_url: raise Bad("沒交出網址那一半的鑰匙，分不出這句是不是網址自己帶進去的")
             else:
-                path,hh=a; v["url"]="https://"+v["host"]+path
-                if hh.split(":")[0]!=v["host"]: raise Bad("當時要的是別的網站的頁面")
+                path=a; v["url"]="https://"+v["host"]+path
                 F=flat(urllib.parse.unquote_plus(urllib.parse.unquote_plus(path)))
                 if any(len(x)>=2 and x in F for x in Q): raise Bad("這句話是網址自己帶進去的，不是網站說的")
             if whole: hit=bool(Q) and N==Q

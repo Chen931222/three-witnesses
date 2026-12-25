@@ -34,7 +34,7 @@ uv run --with cryptography==50.0.0 python test_core.py
 uv run --with cryptography==50.0.0 python test_app.py
 ```
 
-- `test_core.py`：28 項造假測試（改內容、動證物、假冒或收買一個見證人、在網址和網站上動手腳），最後會開 PTT、SITCON 官網、example.com 三個公開網頁各驗一次。結果在 `測試結果.txt`。
+- `test_core.py`：33 項造假測試（改內容、動證物、假冒或收買一個見證人、在網址和網站上動手腳），最後會開 PTT、SITCON 官網、example.com 三個公開網頁各驗一次。結果在 `測試結果.txt`。
 - `test_app.py`：19 項攤位測試。結果在 `測試結果_攤位.txt`。
 
 ## 怎麼做到

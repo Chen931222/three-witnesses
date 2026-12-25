@@ -23,7 +23,7 @@ def real(b):
     except OSError: raise Bad("找不到這個網站")
     if not ips or not all(ipaddress.ip_address(i).is_global for i in ips): raise Bad("只能連公開的網站")
     ip=sorted(ips,key=lambda i:":" in i)[0]; ws=[Witness(n,{u.hostname:(ip,443)}) for n in "甲乙丙"]
-    r=verify(capture(ws,u.hostname,urllib.parse.quote(u.path or "/",safe="/%")+("?"+u.query if u.query else ""),str(b["quote"])[:200]),{w.name:w.pub for w in ws})
+    r=verify(capture(ws,u.hostname,urllib.parse.quote(u.path or "/",safe="/%")+("?"+urllib.parse.quote(u.query,safe="=&%+/:,;@._~!$'()*-") if u.query else ""),str(b["quote"])[:200]),{w.name:w.pub for w in ws})
     return {"ok":r["ok"],"n":r["n"],"line":r["line"],"votes":[{k:v.get(k) for k in ("who","ok","why","time","url")} for v in r["votes"]]}
 def reset(b): now[:]=CHAT; saved.update(e=keep(),chat=list(now)); return state()
 def later(b):
