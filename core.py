@@ -295,15 +295,20 @@ def verify(e,pubs,ca=None,need=2,need_url=True):
 
 # ---------- 給觀眾用的造假工具 ----------
 def bribe(d,w,*swaps,t=None):
-    """被收買的見證人：用使用者的鑰匙把加密內容重做一份假的，再幫它簽名。"""
+    """被收買的見證人：用使用者的鑰匙把網站的回應解開、改掉、重新加密成一份假的，再幫它簽名。"""
     x=copy.deepcopy(d); _,S=suite(x["p"]); k,iv=opener(x["keys"]["SERVER_TRAFFIC_SECRET_0"],S); R=[list(r) for r in records(bytes.fromhex(x["p"]["s"]))]; enc=[i for i,r in enumerate(R) if r[0]==23]
-    for st in range(len(enc)):
-        try: pts=[(i,q,k.decrypt((iv^q).to_bytes(12,"big"),R[i][2],R[i][1])) for q,i in enumerate(enc[st:])]; break
+    for st in range(len(enc)):   # 前面幾筆是握手用的鑰匙，解不開就往後找
+        try: pts=[k.decrypt((iv^q).to_bytes(12,"big"),R[i][2],R[i][1]).rstrip(b"\0") for q,i in enumerate(enc[st:])]; break
         except Exception: continue
-    for i,q,pt in pts:
-        y=pt
-        for old,new in swaps: y=y.replace(old.encode(),new.encode())
-        if y!=pt:
-            diff=len(y)-len(pt); y=re.sub(rb"(Content-Length: )(\d+)",lambda m:m[1]+str(int(m[2])+diff).encode(),y)
-            hd=R[i][1][:3]+struct.pack(">H",len(y)+16); R[i]=[23,hd,k.encrypt((iv^q).to_bytes(12,"big"),y,hd)]
+    app=b"".join(p[:-1] for p in pts if p[-1]==23); head,sep,body=app.partition(b"\r\n\r\n"); raw=dechunk(body) if re.search(rb"(?im)^transfer-encoding: *chunked",head) else body; new=raw
+    for old,nw in swaps: new=new.replace(old.encode(),nw.encode())
+    if new!=raw:
+        if any(r[0]!=23 for r in R[enc[st]:]): raise Bad("這份證詞改不動")
+        head=re.sub(rb"(?im)^(?:transfer-encoding|content-length):[^\r\n]*(?:\r\n|$)",b"",head).rstrip(b"\r\n")+b"\r\nContent-Length: "+str(len(new)).encode(); out=head+sep+new; inner=[]; first=True
+        for p in pts:   # 頁面內容整份換掉，其他（下次連線用的票、關閉通知）留在原位
+            if p[-1]!=23: inner.append(p)
+            elif first: inner+=[out[j:j+16000]+b"\x17" for j in range(0,len(out),16000)]; first=False
+        new_r=[]
+        for q,p in enumerate(inner): hd=b"\x17\x03\x03"+struct.pack(">H",len(p)+16); new_r.append([23,hd,k.encrypt((iv^q).to_bytes(12,"big"),p,hd)])
+        R=R[:enc[st]]+new_r
     x["p"]["s"]=b"".join(r[1]+r[2] for r in R).hex(); x["p"]["t"]=x["p"]["t"] if t is None else t; x["sig"]=w.sign(x["p"]); return x

@@ -14,4 +14,24 @@ for u in ("https://127.0.0.1/","https://localhost/","https://192.168.1.1/","http
     try: app.real({"url":u,"quote":"x"}); print("  錯！！ 連了",u)
     except app.Bad as x: n+=1; print("  對 不連",u,"→",x)
 app.later({}); r=app.check({"lines":[t for _,t in app.now],"bribed":[]}); n+=not r["ok"] and r["changed"]==[3]; print("  老闆偷改後拿現在的頁面核對 → 擋下，指出第",r["changed"],"句")
-print(f"攤位測試：{n}/19 符合預期")
+# ---- 主畫面：真的網站 ----
+def jd(name,edits,bribed="",want=False,idx=None):
+    global n
+    r=app.judge({"id":app.RS["id"],"edits":edits,"bribed":list(bribed)}); good=r["ok"]==want and (idx is None or r["changed"]==idx); n+=good; print(("  對 " if good else "  錯！！ ")+name,"→","通過" if r["ok"] else "擋下",f"{r['n']}/3",[v["who"]+("✓" if v["ok"] else "✗") for v in r["votes"]])
+app.take("https://shop.test/chat/7","shop.test",("127.0.0.1",app.SHOP.port),"/chat/7",app.CA[1]); L=app.RS["lines"]; k=L.index("老闆：有，保固一年。"); NEW="老闆：有，保固五年。"
+print("自己的測試站當成真網站：",len(L),"行")
+jd("測試站 原樣",{},want=True,idx=[]); jd("測試站 改一句",{k:NEW},idx=[k]); jd("測試站 改一句＋收買一個",{k:NEW},"甲"); jd("測試站 改一句＋收買兩個（極限）",{k:NEW},"甲乙",want=True)
+jd("測試站 改兩句＋收買兩個",{k:NEW,k+2:"老闆：運費我出。"},"乙丙",want=True); jd("測試站 改兩句、收買一個",{k:NEW,k+2:"老闆：運費我出。"},"丙")
+try: app.judge({"id":"舊的","edits":{}}); print("  錯！！ 收了過期的存證")
+except app.Bad as x: n+=1; print("  對 過期的存證不收 →",x)
+for u in ("https://127.0.0.1/","https://192.168.1.1/","http://example.com/"):
+    try: app.grab({"url":u}); print("  錯！！ 連了",u)
+    except app.Bad as x: n+=1; print("  對 主畫面不連",u,"→",x)
+import time
+for p in app.PAGES:   # 四個預設頁：真的連出去，改掉重點那一句，再收買
+    try:
+        t0=time.time(); g=app.grab({"url":p["url"],"focus":p["focus"]}); f=g["focus"]; old=g["lines"][f]; new=old[:len(old)//2]+"（這句是我改的）"+old[len(old)//2:]
+        print(f"{p['name']} {g['host']}：{len(g['lines'])} 行，{time.time()-t0:.1f} 秒，重點句＝{old[:40]}")
+        jd(p["name"]+" 原樣",{},want=True); jd(p["name"]+" 改重點句",{f:new},idx=[f]); jd(p["name"]+" 改＋收買一個",{f:new},"乙"); jd(p["name"]+" 改＋收買兩個",{f:new},"甲丙",want=True)
+    except Exception as x: print("  錯！！",p["name"],repr(x)[:200])
+print(f"攤位測試：{n}/45 符合預期")
