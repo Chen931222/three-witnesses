@@ -57,7 +57,7 @@ def play(name,url,say=None,claim=FAKE,bribed=""):
     if say is not None: app.talk({"text":say})
     a=app.grab({"url":url,"focus":"老闆"}); r=app.send({"id":a["id"],"i":a["focus"],"text":claim,"bribed":list(bribed)}); return a,r["m"],r.get("shop")
 a,m,s=play("",app.SHOPURL,FAKE); ck("留言一行寫老闆的話",not m["ok"] and "一部分" in m["witnesses"][0]["why"],tell(m)+"，"+m["witnesses"][0]["why"])
-a,m,s=play("",app.SHOPURL,"嗨\n"+FAKE); ck("留言分兩行（已知的騙法）",m["ok"] and m["n"]==3 and m["witnesses"][0]["around"][0]=="訪客留言：嗨" and s=={"looks":True,"told":False,"how":"留言"},tell(m)+"；核驗機列出前一行「"+m["witnesses"][0]["around"][0]+"」；賣場說老闆沒講過")
+_,m0,s0=play("",app.SHOPURL,"\n"+FAKE); a,m,s=play("",app.SHOPURL,"嗨\n"+FAKE); ck("留言分兩行（已知的騙法，第一行空著也一樣）",m0["ok"] and s0["how"]=="留言" and m["ok"] and m["n"]==3 and m["witnesses"][0]["around"][0]=="訪客留言：嗨" and s=={"looks":True,"told":False,"how":"留言"},tell(m)+"；核驗機列出前一行「"+m["witnesses"][0]["around"][0]+"」；賣場說老闆沒講過")
 a,m,s=play("",app.SHOPURL,"嗨<br>"+FAKE); ck("留言裡自己打 <br>",not m["ok"],tell(m)+"，那一行是「"+m["witnesses"][0]["line"]+"」")
 a,m,s=play("",app.SHOPURL,"嗨&#10;"+FAKE); ck("留言裡打換行的代碼",not m["ok"],tell(m))
 a,m,s=play("",app.SHOPURL,"嗨</p><p>"+FAKE); ck("留言裡自己打標籤",not m["ok"],tell(m))

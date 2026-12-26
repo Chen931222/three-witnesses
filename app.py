@@ -140,7 +140,7 @@ def talk(b):
     with lock:
         if b.get("op")=="reset": said.clear(); now[:]=CHAT
         else:
-            t="\n".join(re.sub(r"[^\S\n]+"," ",x).strip() for x in str(b.get("text") or "").replace("\r","").split("\n")[:4])[:120].strip()
+            t="\n".join(re.sub(r"[^\S\n]+"," ",x).strip() for x in str(b.get("text") or "").replace("\r","").split("\n")[:4])[:120].rstrip()   # 第一行空著也照樣換行
             if not t: raise Bad("留言不能是空的")
             said.append(t); del said[:-3]   # 只留最新三則
         return {"said":list(said)}
