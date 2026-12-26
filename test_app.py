@@ -1,6 +1,6 @@
 """攤位測試：不開瀏覽器，直接呼叫後端。每一次核對都真的另外開一支 verify.py，只把檔案交給它。"""
 import app,json,subprocess,sys,os,tempfile,copy,threading,http.client
-n=tot=0
+n=tot=0; BOOTH=app.RING==app.KF   # 從 GitHub 抓下來的電腦沒有展場的私鑰，用的是自己那組見證人：不算挑戰題，核對時也要指定自己那組公鑰
 def ck(name,good,more=""):
     global n,tot
     tot+=1; n+=bool(good); print(("  對 " if good else "  錯！！ ")+name,"→",more)
@@ -25,12 +25,12 @@ r=go(flip={"甲":[3]}); w=r["witnesses"][0]; ck("動甲的一個位元",r["ok"] 
 r=go(flip={"甲":[0],"乙":[23],"丙":[7,7,99]}); ck("三個人的位元都動",not r["ok"] and r["n"]==0,tell(r))
 r=go(NEW,"甲乙",{"甲":[1]}); ck("兩個改口，其中一個的位元又被動",not r["ok"] and r["n"]==1,tell(r))
 Q=app.quest()["句子"]; bad("挑戰句＋收買",lambda: go(Q,"甲乙")); bad("挑戰句前後加字＋收買",lambda: go("公告："+Q+"！","甲乙"))
-r=go(Q); ck("挑戰句（沒收買）",not r["ok"] and r["challenge"]["hit"] is False,tell(r))
+r=go(Q); ck("挑戰句（沒收買）",not r["ok"] and (r["challenge"]["hit"] is False if BOOTH else r["challenge"] is None),tell(r))
 x=app.later({}); r=go(); ck("老闆事後改口，手上的證物還是驗得過原本那句",r["ok"] and "沒講過" in x["live"],"賣場現在寫「"+x["live"]+"」；"+tell(r))
 # ---- 下載的檔案就是當下那一份；在外面用 verify.py 核對 ----
 V=[sys.executable,os.path.join(app.HERE,"verify.py")]; td=tempfile.mkdtemp(); E={**os.environ,"PYTHONUTF8":"1"}
 def cli(doc,*a,name="e.json"):
-    fn=os.path.join(td,name); open(fn,"wb").write(doc if isinstance(doc,bytes) else json.dumps(doc,ensure_ascii=False).encode()); p=subprocess.run(V+[fn,*a],capture_output=True,env=E,timeout=60); return p.returncode,p.stdout.decode("utf8","replace")
+    fn=os.path.join(td,name); open(fn,"wb").write(doc if isinstance(doc,bytes) else json.dumps(doc,ensure_ascii=False).encode()); p=subprocess.run(V+[fn,*a]+([] if BOOTH else ["--keys",app.RING]),capture_output=True,env=E,timeout=60); return p.returncode,p.stdout.decode("utf8","replace")
 hd=lambda **k: {"id":g["id"],"i":i,"text":L[i],"bribed":[],"flip":{},**k}
 real=json.loads(app.file(hd())["內容"]); fake=json.loads(app.file(hd(text=NEW,bribed=["甲","乙"]))["內容"]); one=json.loads(app.file(hd(text=NEW,bribed=["甲"]))["內容"])
 c,o=cli(real); ck("下載真證物，在外面核對",c==0 and "通過" in o,o.strip().splitlines()[-2])
