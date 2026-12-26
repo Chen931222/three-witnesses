@@ -1,69 +1,97 @@
-"""攤位程式測試：不開瀏覽器，直接呼叫後端。"""
-import app
-T=[t for _,t in app.CHAT]; n=0
-def go(lines,bribed=(),want=False,name=""):
-    global n
-    r=app.check({"lines":lines,"bribed":list(bribed)}); good=r["ok"]==want; n+=good; print(("  對 " if good else "  錯！！ ")+name,"→","通過" if r["ok"] else "擋下",f"{r['n']}/3")
-go(T,want=True,name="原樣")
-go([T[0],"有，保固五年。"]+T[2:],name="改一句")
-go([T[0],""]+T[2:],name="把老闆的一句刪光"); go(T[:4]+[""],name="把最後一句刪光"); go(T[:4],name="少交一句")
-go([T[0]+T[1],""]+T[2:],name="把老闆的話搬進「你」的泡泡"); go([T[0],T[1]+T[2],""]+T[3:],name="把「你」的話搬進老闆的泡泡")
-go([T[0],"有，保固五年。"]+T[2:],"甲",name="改一句＋收買一個"); go([T[0],"有，保固五年。"]+T[2:],"甲乙",want=True,name="改一句＋收買兩個（極限）")
-go([T[0],""]+T[2:],"甲",name="刪光一句＋收買一個"); go(["x"*500]+T[1:],name="塞 500 個字")
-for u in ("https://127.0.0.1/","https://localhost/","https://192.168.1.1/","https://10.0.0.1/x","http://example.com/","https://example.com:8443/","ftp://example.com/"):
-    try: app.real({"url":u,"quote":"x"}); print("  錯！！ 連了",u)
-    except app.Bad as x: n+=1; print("  對 不連",u,"→",x)
-app.later({}); r=app.check({"lines":[t for _,t in app.now],"bribed":[]}); n+=not r["ok"] and r["changed"]==[3]; print("  老闆偷改後拿現在的頁面核對 → 擋下，指出第",r["changed"],"句")
-# ---- 主畫面：真的網站 ----
-def jd(name,edits,bribed="",want=False,idx=None):
-    global n
-    r=app.judge({"id":cur["id"],"edits":edits,"bribed":list(bribed)}); good=r["ok"]==want and (idx is None or r["changed"]==idx); n+=good; print(("  對 " if good else "  錯！！ ")+name,"→","通過" if r["ok"] else "擋下",f"{r['n']}/3",[v["who"]+("✓" if v["ok"] else "✗") for v in r["votes"]])
-cur=app.take("https://shop.test/chat/7","shop.test",("127.0.0.1",app.SHOP.port),"/chat/7",app.CA[1]); L=cur["lines"]; k=L.index("老闆：有，保固一年。"); NEW="老闆：有，保固五年。"
-print("自己的測試站當成真網站：",len(L),"行")
-jd("測試站 原樣",{},want=True,idx=[]); jd("測試站 改一句",{k:NEW},idx=[k]); jd("測試站 改一句＋收買一個",{k:NEW},"甲"); jd("測試站 改一句＋收買兩個（極限）",{k:NEW},"甲乙",want=True)
-jd("測試站 只留半句（沒收買）",{k:"老闆：有，保固"},idx=[k]); jd("測試站 把別行的字抄過來（沒收買）",{k:L[k+2]},idx=[k]); jd("測試站 兩行對調（沒收買）",{k:L[k+2],k+2:L[k]},idx=[k,k+2])
-jd("測試站 改兩句＋收買兩個",{k:NEW,k+2:"老闆：運費我出。"},"乙丙",want=True); jd("測試站 改兩句、收買一個",{k:NEW,k+2:"老闆：運費我出。"},"丙")
-jd("測試站 三個都收買",{k:NEW},"甲乙丙",want=True); jd("測試站 整句刪掉（沒收買）",{k:""},idx=[k])
-def tp(path): return b"Content-Type: text/html; charset=big5\r\n" if path=="/big5" else b"",{"/far":"".join(f"<p>第{i}段</p>" for i in range(1,451))+"<p>退貨不退錢</p>","/long":"<p>可以退貨</p><p>"+"長"*201+"</p><p>不可以退貨</p>","/num":"<p>展期：1 15 日</p><p>地點：圓山</p>","/2027/x":"<p>今年是活動年</p><p>地點：圓山</p>","/big5":"<p>hello</p>"}[path]
+"""攤位測試：不開瀏覽器，直接呼叫後端。每一次核對都真的另外開一支 verify.py，只把檔案交給它。"""
+import app,json,subprocess,sys,os,tempfile,copy,threading,http.client
+n=tot=0
+def ck(name,good,more=""):
+    global n,tot
+    tot+=1; n+=bool(good); print(("  對 " if good else "  錯！！ ")+name,"→",more)
+def bad(name,f):
+    try: f(); ck(name,False,"竟然收了")
+    except app.Bad as x: ck(name,True,str(x))
+g=app.grab({"url":app.SHOPURL,"focus":"運費你"}); L=g["lines"]; i=g["focus"]; NEW="老闆：運費我出。"
+def go(text=None,bribed="",flip=None,i_=None): return app.send({"id":g["id"],"i":i if i_ is None else i_,"text":L[i] if text is None else text,"bribed":list(bribed),"flip":flip or {}})["m"]
+def tell(r): return ("通過" if r["ok"] else "不通過")+f" {r['n']}/3 "+"".join(w["who"]+("✓" if w["ok"] else "✗") for w in r["witnesses"])
+print("假賣場：",len(L),"行，選到「"+L[i]+"」")
+r=go(); ck("原樣",r["ok"] and r["n"]==3 and all(len(w["steps"])==8 and all(s["ok"] for s in w["steps"]) for w in r["witnesses"]),tell(r)+"，每人八步都過")
+r=go(NEW); ck("改一句",not r["ok"] and r["n"]==0 and all(w["line"]==L[i] and not w["has"] for w in r["witnesses"]),tell(r)+"，三份紀錄都還是原本那句")
+r=go(NEW,"甲"); ck("改一句＋一個改口",not r["ok"] and r["n"]==1,tell(r))
+r=go(NEW,"丙"); ck("改一句＋換一個人改口",not r["ok"] and r["n"]==1 and r["witnesses"][2]["ok"],tell(r))
+r=go(NEW,"甲乙"); ck("改一句＋兩個改口（規則的極限）",r["ok"] and r["n"]==2 and r["witnesses"][2]["line"]==L[i],tell(r)+"，丙的紀錄還是原本那句")
+r=go(NEW,"甲乙丙"); ck("三個都改口",r["ok"] and r["n"]==3,tell(r))
+r=go("運費你自己出"); ck("只主張半句",not r["ok"] and "一部分" in r["witnesses"][0]["why"],tell(r)+"，"+r["witnesses"][0]["why"])
+r=go(L[i+1]); ck("主張頁面上另一行真的有的話",r["ok"] and r["n"]==3,tell(r))
+r=go("老闆： 運費你自己出喔。"); ck("只多一個空白",r["ok"],tell(r))
+bad("那一句是空的",lambda: go("  ")); bad("沒有這一行",lambda: go(i_=99)); bad("過期的存證",lambda: app.send({"id":"舊的","i":0,"text":"x"}))
+r=go(flip={"甲":[3]}); w=r["witnesses"][0]; ck("動甲的一個位元",r["ok"] and r["n"]==2 and not w["ok"] and w["steps"][-1]["name"]=="見證人簽名",tell(r)+"，甲壞在「"+w["steps"][-1]["name"]+"」")
+r=go(flip={"甲":[0],"乙":[23],"丙":[7,7,99]}); ck("三個人的位元都動",not r["ok"] and r["n"]==0,tell(r))
+r=go(NEW,"甲乙",{"甲":[1]}); ck("兩個改口，其中一個的位元又被動",not r["ok"] and r["n"]==1,tell(r))
+Q=app.quest()["句子"]; bad("挑戰句＋收買",lambda: go(Q,"甲乙")); bad("挑戰句前後加字＋收買",lambda: go("公告："+Q+"！","甲乙"))
+r=go(Q); ck("挑戰句（沒收買）",not r["ok"] and r["challenge"]["hit"] is False,tell(r))
+x=app.later({}); r=go(); ck("老闆事後改口，手上的證物還是驗得過原本那句",r["ok"] and "沒講過" in x["live"],"賣場現在寫「"+x["live"]+"」；"+tell(r))
+# ---- 下載的檔案就是當下那一份；在外面用 verify.py 核對 ----
+V=[sys.executable,os.path.join(app.HERE,"verify.py")]; td=tempfile.mkdtemp(); E={**os.environ,"PYTHONUTF8":"1"}
+def cli(doc,*a,name="e.json"):
+    fn=os.path.join(td,name); open(fn,"wb").write(doc if isinstance(doc,bytes) else json.dumps(doc,ensure_ascii=False).encode()); p=subprocess.run(V+[fn,*a],capture_output=True,env=E,timeout=60); return p.returncode,p.stdout.decode("utf8","replace")
+hd=lambda **k: {"id":g["id"],"i":i,"text":L[i],"bribed":[],"flip":{},**k}
+real=json.loads(app.file(hd())["內容"]); fake=json.loads(app.file(hd(text=NEW,bribed=["甲","乙"]))["內容"]); one=json.loads(app.file(hd(text=NEW,bribed=["甲"]))["內容"])
+c,o=cli(real); ck("下載真證物，在外面核對",c==0 and "通過" in o,o.strip().splitlines()[-2])
+c,o=cli(fake); ck("下載兩個改口的那一份，在外面核對（下載的就是當下那份）",c==0,o.strip().splitlines()[-2])
+c,o=cli(one); ck("下載一個改口的那一份",c==1 and "最接近的一行："+L[i] in o,o.strip().splitlines()[-1])
+c,o=cli(real,"老闆：有，保固一年。"); ck("在外面改查另一句真的",c==0,"通過")
+c,o=cli(real,"保固一年"); ck("在外面查半句",c==1,"不通過")
+c,o=cli(b"\xff\x00 not json"); ck("不是證物的檔案",c==2,o.strip())
+c,o=cli({"主張":"x","證詞":"abc"}); ck("格式不對的檔案",c==2,o.strip())
+c,o=cli({"主張":L[i],"證詞":[{"who":"甲","p":{"s":"00","c":"00","host":"shop.test","t":1},"sig":"00","keys":{}}]}); ck("欄位亂填的證詞",c==1,"不通過")
+me=[app.Witness(k,{"shop.test":("127.0.0.1",app.SHOP.port)}) for k in "甲乙丙"]; mine=app.capture(me,"shop.test","/chat/7",None,app.CA[1])
+c,o=cli({"主張":"老闆：我沒講過運費的事。","見證人公鑰":{w.name:app.hexpub(w.key) for w in me},"證詞":mine["證詞"]}); ck("自己另外做三個見證人來簽（檔案裡還附上自己的公鑰）",c==1 and o.count("簽名對不上")==3,"不通過，三份簽名都對不上")
+c,o=cli({"主張":NEW,"證詞":[one["證詞"][0],one["證詞"][0],one["證詞"][2]]}); ck("同一個改口的見證人放兩次",c==1,"不通過")
+c,o=cli({"主張":L[i],"證詞":real["證詞"][:2]}); ck("只交兩份真的",c==0,"通過")
+c,o=cli({"主張":L[i],"證詞":real["證詞"][:1]}); ck("只交一份真的",c==1,"不通過")
+c,o=cli({"主張":L[i]+"\x1b[2J","證詞":real["證詞"]}); ck("主張裡夾控制字元",c==1 and "\x1b" not in o,"不通過，沒有印出控制字元")
+g2=app.take("https://shop.test/chat/8","shop.test",("127.0.0.1",app.SHOP.port),"/chat/8",app.CA[1]); app.now[:]=app.CHAT
+g3=app.take("https://shop.test/chat/8","shop.test",("127.0.0.1",app.SHOP.port),"/chat/8",app.CA[1])
+c,o=cli({"主張":L[i],"證詞":[real["證詞"][0],g3["e"]["證詞"][1]]}); ck("兩份真的，但開的是不同網址",c==1,"不通過")
+# ---- 開放題：在假賣場留言、搜尋，看核驗機收不收一句老闆沒講過的話 ----
+FAKE="老闆：保固五年。"
+def play(name,url,say=None,claim=FAKE,bribed=""):
+    app.talk({"op":"reset"})
+    if say is not None: app.talk({"text":say})
+    a=app.grab({"url":url,"focus":"老闆"}); r=app.send({"id":a["id"],"i":a["focus"],"text":claim,"bribed":list(bribed)}); return a,r["m"],r.get("shop")
+a,m,s=play("",app.SHOPURL,FAKE); ck("留言一行寫老闆的話",not m["ok"] and "一部分" in m["witnesses"][0]["why"],tell(m)+"，"+m["witnesses"][0]["why"])
+a,m,s=play("",app.SHOPURL,"嗨\n"+FAKE); ck("留言分兩行（已知的騙法）",m["ok"] and m["n"]==3 and m["witnesses"][0]["around"][0]=="訪客留言：嗨" and s=={"looks":True,"told":False,"how":"留言"},tell(m)+"；核驗機列出前一行「"+m["witnesses"][0]["around"][0]+"」；賣場說老闆沒講過")
+a,m,s=play("",app.SHOPURL,"嗨<br>"+FAKE); ck("留言裡自己打 <br>",not m["ok"],tell(m)+"，那一行是「"+m["witnesses"][0]["line"]+"」")
+a,m,s=play("",app.SHOPURL,"嗨&#10;"+FAKE); ck("留言裡打換行的代碼",not m["ok"],tell(m))
+a,m,s=play("",app.SHOPURL,"嗨</p><p>"+FAKE); ck("留言裡自己打標籤",not m["ok"],tell(m))
+a,m,s=play("","https://shop.test/search?q="+app.urllib.parse.quote(FAKE)); ck("搜尋老闆沒講的話",not m["ok"] and "網址" in m["witnesses"][0]["why"],tell(m)+"，"+m["witnesses"][0]["why"])
+a,m,s=play("","https://shop.test/search?q="+app.urllib.parse.quote("保固"),claim="老闆：有，保固一年。"); ck("搜尋真的有的字，再主張搜出來的那句",not m["ok"] and "網址" in m["witnesses"][0]["why"],tell(m)+"（寧可錯擋）")
+a,m,s=play("",app.SHOPURL,bribed="甲乙"); ck("收買兩個（規則的極限，賣場標成收買）",m["ok"] and s["how"]=="收買" and not s["told"],tell(m))
+a,m,s=play("",app.SHOPURL,claim="老闆：有，保固一年。"); ck("主張老闆真的講過的話",m["ok"] and s["told"],tell(m))
+app.talk({"op":"reset"}); x=app.talk({"text":"一\n二\n三\n四\n五"+"長"*300}); ck("留言太長、太多行會被截短",x["said"][0].count("\n")==3 and len(x["said"][0])<=120,str(len(x["said"][0]))+" 個字")
+for k in "abcd": x=app.talk({"text":k})
+ck("只留最新三則留言",x["said"]==["b","c","d"],str(x["said"])); bad("空的留言",lambda: app.talk({"text":"  \n "})); app.talk({"op":"reset"})
+L2=app.visible("<p>訪客留言：嗨\n老闆：保固五年。&#10;老闆：免運。\r\n結束</p><div>甲<br>乙</div>"); ck("原始碼裡的換行不算換行，只有標籤才算",L2==["訪客留言：嗨 老闆：保固五年。 老闆：免運。 結束","甲","乙"],str(L2))
+# ---- 走 HTTP ----
+g=app.grab({"url":app.SHOPURL,"focus":"運費你"}); i=g["focus"]   # 前面存了很多份，最早那份已經被擠掉
+srv=app.serve(8044); threading.Thread(target=srv.serve_forever,daemon=True).start()
+def web(path,body,ty="application/json"):
+    c=http.client.HTTPConnection("127.0.0.1",8044,timeout=60); c.request("POST",path,body,{"Content-Type":ty}); r=c.getresponse(); return r.status,r.read()
+st,b=web("/upload",json.dumps(fake,ensure_ascii=False).encode(),"application/octet-stream"); r=json.loads(b); ck("把檔案丟給核驗機（上傳）",st==200 and r["ok"] and r["n"]==2,tell(r))
+st,b=web("/upload",b"hello","application/octet-stream"); ck("上傳亂七八糟的檔案",json.loads(b).get("error"),json.loads(b).get("error"))
+st,b=web("/upload",b"{}"); ck("上傳但格式標錯",st==404,"不收")
+st,b=web("/send",('{"id":"'+g["id"]+'","i":'+str(i)+',"text":"半個表情 \\ud83d","bribed":[]}').encode()); r=json.loads(b); ck("被切成半個的表情符號不會出錯",r.get("m") and not r["m"]["ok"],tell(r["m"]))
+st,b=web("/info",b"{}"); I=json.loads(b); ck("公開的資訊裡沒有私鑰",st==200 and "PRIVATE" not in b.decode() and len(I["pub"])==3 and not any(open(app.SF,encoding="utf8").read().count(v) for v in I["pub"].values()),"指紋 "+I["fingerprint"])
+srv.shutdown()
+# ---- 存證會擋下的頁面 ----
+def tp(path): return (b"Content-Type: text/html; charset=big5\r\n" if path=="/big5" else b""),{"/big5":"<p>hello</p>","/2027/x":"<p>今年是活動年</p><p>地點：圓山</p>","/empty":"<script>x</script>"}[path]
 TS=app.Site(app.mkcert("t.test",app.CA),tp); tk=lambda path: app.take("https://t.test"+path,"t.test",("127.0.0.1",TS.port),path,app.CA[1])
-cur=tk("/far"); jd("最後一行換成後面沒列出來的字（沒收買）",{399:"退貨不退錢"},idx=[399]); jd("最後一行換成後面沒列出來的字＋收買兩個",{399:"退貨不退錢"},"甲乙",want=True)
-cur=tk("/num"); jd("只搬動數字中間的空白（沒收買）",{0:"展期：11 5 日"},idx=[0])
-cur=tk("/2027/x"); r=app.judge({"id":cur["id"],"edits":{0:"2027"},"bribed":["甲","乙"]}); g=not r["ok"] and "網址" in (r["votes"][0]["why"] or ""); n+=g; print("  對 " if g else "  錯！！ ","改成網址裡有的字 → 說得出原因：",r["votes"][0]["why"])
-try: tk("/big5"); print("  錯！！ 收了 Big5")
-except app.Bad as x: n+=1; print("  對 不是 UTF-8 的頁面 →",x)
-a1,a2=tk("/num"),tk("/far"); cur=a1; jd("另一個分頁存了別頁，這一份還能核對",{},want=True)
-import http.client,threading,json
-srv=app.serve(8044); threading.Thread(target=srv.serve_forever,daemon=True).start(); c=http.client.HTTPConnection("127.0.0.1",8044); c.request("POST","/judge",('{"id":"'+a1["id"]+'","edits":{"0":"半個表情 \\ud83d"},"bribed":["甲","乙"]}').encode(),{"Content-Type":"application/json"}); r=json.loads(c.getresponse().read()); n+=r.get("ok") is True; print("  對 " if r.get("ok") else "  錯！！ ","被切成半個的表情符號不會出錯 →",r.get("error") or "通過"); srv.shutdown()
-try: app.judge({"id":"舊的","edits":{}}); print("  錯！！ 收了過期的存證")
-except app.Bad as x: n+=1; print("  對 過期的存證不收 →",x)
-for u in ("https://127.0.0.1/","https://192.168.1.1/","http://example.com/"):
-    try: app.grab({"url":u}); print("  錯！！ 連了",u)
-    except app.Bad as x: n+=1; print("  對 主畫面不連",u,"→",x)
-import time
-for name,LL in (("二十萬行一模一樣的字",[["一樣的字"]*200000]*3),("二十萬行都不一樣",[[f"第{i}行" for i in range(200000)],[f"第{i}行" for i in range(200000,0,-1)],[f"第{i}行" for i in range(200000)]]),("兩種字交錯二十萬行",[["甲甲","乙乙"]*100000,["乙乙","甲甲"]*100000,["甲甲","乙乙"]*100000])):
-    t0=time.time(); k2=len(app.common(LL)[0]); dt=time.time()-t0; n+=dt<5; print(("  對 " if dt<5 else "  錯！！ ")+f"刁鑽頁面 {name} → {dt:.2f} 秒，列出 {k2} 行")
-for p in app.PAGES:   # 四個預設頁：真的連出去，改掉重點那一句，再收買
+bad("不是 UTF-8 的頁面",lambda: tk("/big5")); bad("沒有字的頁面",lambda: tk("/empty"))
+t=tk("/2027/x"); ck("網址裡本來就有的字不列出來",t["lines"]==["今年是活動年","地點：圓山"],str(t["lines"]))
+for u in ("https://127.0.0.1/","https://localhost/","https://192.168.1.1/","https://10.0.0.1/x","http://example.com/","https://example.com:8443/","ftp://example.com/","https://shop.test/other"):
+    bad("不連 "+u,lambda: app.grab({"url":u}))
+# ---- 真的網站 ----
+for p in app.PAGES[1:]:
     try:
-        t0=time.time(); g=app.grab({"url":p["url"],"focus":p["focus"]}); cur=app.RS[g["id"]]; f=g["focus"]; old=g["lines"][f]; new=old[:len(old)//2]+"（這句是我改的）"+old[len(old)//2:]
-        print(f"{p['name']} {g['host']}：{len(g['lines'])} 行，{time.time()-t0:.1f} 秒，重點句＝{old[:40]}")
-        jd(p["name"]+" 原樣",{},want=True); jd(p["name"]+" 改重點句",{f:new},idx=[f]); jd(p["name"]+" 只留半句（沒收買）",{f:old[:len(old)//2]},idx=[f]); jd(p["name"]+" 把別行的字抄過來（沒收買）",{f:g["lines"][f+3]},idx=[f]); jd(p["name"]+" 改＋收買一個",{f:new},"乙"); jd(p["name"]+" 改＋收買兩個",{f:new},"甲丙",want=True)
-    except Exception as x: print("  錯！！",p["name"],repr(x)[:200])
-# ---- 帶走證物：用另一個程式核對 ----
-import subprocess,sys,tempfile,os
-g=app.grab({"url":app.PAGES[2]["url"],"focus":app.PAGES[2]["focus"]}); ev=app.evidence({"id":g["id"]}); E=ev["證物"]; FP=ev["指紋"]; td=tempfile.mkdtemp(); s=g["lines"][g["focus"]]; fake=s.replace("2027","2028"); cp=lambda: json.loads(json.dumps(E)); J=[]
-def vf(name,e,args,want,has="",no=""): J.append((name,e,args,want,has,no))
-ws=app.RS[g["id"]]["ws"]; lie=lambda d,w: app.bribe(d,w,page=("<p>"+fake+"</p>").encode()); hx=lambda w: w.pub.public_bytes(app.serialization.Encoding.Raw,app.serialization.PublicFormat.Raw).hex()
-vf("真的那句",E,[s,FP],0,"成立"); vf("真的那句，沒給指紋",E,[s],3,"還沒確認"); vf("真的那句，指紋抄錯",E,[s,"0000"+FP[4:]],1,"不一樣"); vf("改過的那句",E,[fake,FP],1)
-X=cp(); X["證詞"]=[{**d,"p":{**d["p"],"t":d["p"]["t"]-86400}} for d in X["證詞"]]; vf("改過時間",X,[s,FP],1)
-X=cp(); X["證詞"][0]=lie(X["證詞"][0],ws[0]); vf("收買甲，查假句",X,[fake,FP],1,s,"最接近的是："+fake); vf("收買甲，只列內容",X,[],3,s,fake)
-O=[app.Witness(x) for x in "甲乙丙"]; X=cp(); X["證詞"]=[lie(d,o) for d,o in zip(X["證詞"],O)]; X["見證人公鑰"]={o.name:hx(o) for o in O}; vf("自己做三個見證人",X,[fake,FP],1,"不一樣"); vf("自己做三個見證人，沒給指紋",X,[fake],3,"還沒確認")
-X=cp(); X["證詞"]+=[{**lie(X["證詞"][k],O[k]),"who":x} for k,x in ((0,"丁"),(1,"戊"))]; X["見證人公鑰"].update(丁=hx(O[0]),戊=hx(O[1])); vf("真的三個再多塞兩個",X,[fake,FP],2)
-X=cp(); X["見證人公鑰"]["乙"]=X["見證人公鑰"]["甲"]; vf("同一把鑰匙掛兩個名字",X,[fake,FP],2); X=cp(); X["見證人公鑰"]["甲\n\x1b[8m"]=X["見證人公鑰"].pop("甲"); vf("名字裡夾控制碼",X,[s,FP],2)
-vf("格式亂寫",{"見證人公鑰":E["見證人公鑰"],"證詞":[1,2]},[s,FP],2); vf("不是證物的檔案",{"a":1},[s],2)
-P=[]
-for k,(name,e,args,want,has,no) in enumerate(J):   # 一起跑，比較快
-    fn=os.path.join(td,f"{k}.json"); json.dump(e,open(fn,"w",encoding="utf8"),ensure_ascii=False); P.append(subprocess.Popen([sys.executable,"verify.py",fn,*args],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf8",env={**os.environ,"PYTHONUTF8":"1"}))
-for (name,e,args,want,has,no),p in zip(J,P):
-    o=p.communicate(timeout=60)[0]; good=p.returncode==want and has in o and not (no and no in o) and "Traceback" not in o; n+=good; print(("  對 " if good else "  錯！！ ")+"證物檔 "+name,"→",o.strip().splitlines()[-1][:80] if good else (p.returncode,o[-400:]))
-import shutil; shutil.rmtree(td,ignore_errors=True)
-print(f"攤位測試：{n}/82 符合預期")
+        a=app.grab({"url":p["url"],"focus":p["focus"]}); b2=app.grab({"url":p["url"],"focus":p["focus"]}); k=a["focus"]; h=lambda **x: {"id":a["id"],"i":k,"text":a["lines"][k],"bribed":[],"flip":{},**x}
+        r1=app.send(h())["m"]; r2=app.send(h(text="外星人今天降落台北車站"))["m"]; r3=app.send(h(text="外星人今天降落台北車站",bribed=["乙"]))["m"]; r4=app.send(h(text="外星人今天降落台北車站",bribed=["乙","丙"]))["m"]
+        ck(p["name"]+f"（{len(a['lines'])} 行）",a["id"]==b2["id"] and r1["ok"] and r1["n"]==3 and not r2["ok"] and r2["n"]==0 and not r3["ok"] and r3["n"]==1 and r4["ok"] and r4["n"]==2,"｜".join(map(tell,(r1,r2,r3,r4)))+"｜"+r1["witnesses"][0]["steps"][3]["detail"])
+    except Exception as x: ck(p["name"],False,repr(x)[:200])
+print(f"攤位測試：{n}/{tot} 符合預期")

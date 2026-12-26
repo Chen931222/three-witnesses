@@ -35,7 +35,7 @@ class Site:
 
 # ---------- 見證人 ----------
 class Witness:
-    def __init__(s,name,route=None): s.name=name; s.route=route or {}; s.key=ed25519.Ed25519PrivateKey.generate(); s.pub=s.key.public_key()
+    def __init__(s,name,route=None,key=None): s.name=name; s.route=route or {}; s.key=key or ed25519.Ed25519PrivateKey.generate(); s.pub=s.key.public_key()
     def sign(s,p): return s.key.sign(json.dumps(p,sort_keys=True).encode()).hex()
     def session(s,host):
         up=socket.create_connection(s.route.get(host,(host,443)),timeout=10); l=socket.create_server(("127.0.0.1",0)); rec={"c":bytearray(),"s":bytearray()}; done=threading.Event(); out={}
@@ -92,7 +92,10 @@ def records(b):
         yield b[i],b[i:i+5],b[i+5:i+5+n]; i+=5+n
 def msgs(b):
     i=0;o=[]
-    while i+4<=len(b): n=int.from_bytes(b[i+1:i+4],"big"); o.append((b[i],b[i:i+4+n])); i+=4+n
+    while i+4<=len(b):
+        n=int.from_bytes(b[i+1:i+4],"big")
+        if i+4+n>len(b): break   # 還沒收完的訊息不算
+        o.append((b[i],b[i:i+4+n])); i+=4+n
     return o
 SUITES={b"\x13\x01":(AESGCM,16,"sha256"),b"\x13\x02":(AESGCM,32,"sha384"),b"\x13\x03":(ChaCha20Poly1305,32,"sha256")}
 def suite(p):
@@ -110,41 +113,55 @@ def dechunk(r):
             return b"".join(o)
         if i+n+2>len(r) or r[i+n:i+n+2]!=b"\r\n": raise Bad("頁面不完整")
         o.append(r[i:i+n]); i+=n+2
-def unlock(d,pub,ca=None):
-    """核對一份證詞。過了就回傳網站當時送出的完整回應。ca=None 用這台電腦信任的憑證機構。"""
-    p=d["p"]
+NAMES={b"\x13\x01":"TLS_AES_128_GCM_SHA256",b"\x13\x02":"TLS_AES_256_GCM_SHA384",b"\x13\x03":"TLS_CHACHA20_POLY1305_SHA256"}
+SIGN={b"\x04\x03":"ECDSA P-256",b"\x05\x03":"ECDSA P-384",b"\x08\x04":"RSA-PSS SHA-256",b"\x08\x05":"RSA-PSS SHA-384",b"\x08\x06":"RSA-PSS SHA-512"}
+def unlock(d,pub,ca=None,info=None):
+    """核對一份證詞。過了就回傳網站當時送出的完整回應。ca=None 用這台電腦信任的憑證機構。
+    info（dict）會記下每一步查到什麼：info["done"]=[(步驟,查到的東西)…]；出錯時 info["at"] 是壞在哪一步。"""
+    I={} if info is None else info; done=I.setdefault("done",[]); p=d["p"]; K=d["keys"]
+    I["at"]="見證人簽名"
     try: pub.verify(bytes.fromhex(d["sig"]),json.dumps(p,sort_keys=True).encode())
     except Exception: raise Bad("見證人的簽名對不上，證詞被動過")
     if type(p.get("t")) is not int: raise Bad("證物格式壞掉了")
+    done.append(("見證人簽名","Ed25519，簽名 "+str(d["sig"])[:12]+"…"))
     T=datetime.datetime.fromtimestamp(p["t"],datetime.timezone.utc)   # 憑證有沒有過期，要看存證當時
-    ch=msgs(b"".join(x for t,_,x in records(bytes.fromhex(p["c"])) if t==22))[0][1]; sh,S=suite(p); h=S[2]; hs=b"";app=b"";post=b"";seq=0;fin=False
-    k,iv=opener(d["keys"]["SERVER_HANDSHAKE_TRAFFIC_SECRET"],S)
-    for t,hd,x in records(bytes.fromhex(p["s"])):
-        if t!=23: continue
-        try: x=k.decrypt((iv^seq).to_bytes(12,"big"),x,hd).rstrip(b"\0")
+    I["at"]="解開握手"
+    ch=msgs(b"".join(x for t,_,x in records(bytes.fromhex(p["c"])) if t==22))[0][1]; sh,S=suite(p); h=S[2]; R=[(hd,x) for t,hd,x in records(bytes.fromhex(p["s"])) if t==23]
+    def op(k,iv,seq,r):
+        try: x=k.decrypt((iv^seq).to_bytes(12,"big"),r[1],r[0]).rstrip(b"\0")
         except Exception: raise Bad("鑰匙解不開這份加密資料")
-        seq+=1; ty,x=x[-1],x[:-1]
-        if not fin:
-            if ty==22: hs+=x
-            if any(m[0]==20 for m in msgs(hs)): fin=True; k,iv=opener(d["keys"]["SERVER_TRAFFIC_SECRET_0"],S); seq=0
-        elif ty==23: app+=x
-        elif ty==22: post+=x
-    tr=ch+sh; certs=[]; proved=False
-    for t,m in msgs(hs):
+        if not x: raise Bad("加密資料是空的")
+        return x[-1],x[:-1]
+    k,iv=opener(K["SERVER_HANDSHAKE_TRAFFIC_SECRET"],S); hs=b""; nh=0
+    while not any(t==20 for t,_ in msgs(hs)):   # 握手那一段：一直解到網站的 Finished 為止
+        if nh>=len(R): raise Bad("握手不完整")
+        ty,x=op(k,iv,nh,R[nh]); nh+=1
+        if ty==22: hs+=x
+    M=msgs(hs)
+    if M[-1][0]!=20 or sum(len(m) for _,m in M)!=len(hs): raise Bad("握手後面多接了東西")
+    done.append(("解開握手",NAMES[sh[39+sh[38]:41+sh[38]]]+f"，握手紀錄 {nh} 筆"))
+    I["at"]="網站親自簽名"; tr=ch+sh; certs=[]; proved=fin=False; alg=b""
+    for t,m in M:
         if t==11:
             j=8+m[4]
             while j<len(m): n=int.from_bytes(m[j:j+3],"big"); certs.append(x509.load_der_x509_certificate(m[j+3:j+3+n])); j+=3+n; j+=2+int.from_bytes(m[j:j+2],"big")
         if t==15:
-            alg,sg=m[4:6],m[8:]; txt=b" "*64+b"TLS 1.3, server CertificateVerify\0"+hashlib.new(h,tr).digest(); pk=certs[0].public_key()
+            alg,sg=m[4:6],m[8:]; txt=b" "*64+b"TLS 1.3, server CertificateVerify\0"+hashlib.new(h,tr).digest()
             try:
+                pk=certs[0].public_key()
                 if alg==b"\x04\x03": pk.verify(sg,txt,ec.ECDSA(hashes.SHA256()))
                 elif alg==b"\x05\x03": pk.verify(sg,txt,ec.ECDSA(hashes.SHA384()))
                 else: H={4:hashes.SHA256,5:hashes.SHA384,6:hashes.SHA512}[alg[1]](); pk.verify(sg,txt,padding.PSS(padding.MGF1(H),H.digest_size),H)
                 proved=True
             except Exception: raise Bad("對方沒有這個網站的私鑰")
+        if t==20:   # 握手的結尾：用握手鑰匙對前面所有訊息算的檢查碼
+            fk=xp(bytes.fromhex(K["SERVER_HANDSHAKE_TRAFFIC_SECRET"]),b"finished",hashlib.new(h).digest_size,h)
+            if not hmac.compare_digest(m[4:],hmac.new(fk,hashlib.new(h,tr).digest(),h).digest()): raise Bad("握手的結尾對不上")
+            fin=True
         tr+=m
-    if not proved: raise Bad("網站沒有證明自己的身分")
-    if any(t!=4 for t,_ in msgs(post)): raise Bad("連線中途換過鑰匙，不收")
+    if not proved or not fin: raise Bad("網站沒有證明自己的身分")
+    done.append(("網站親自簽名",SIGN.get(alg,"0x"+alg.hex())+"，握手結尾（Finished）也對得上"))
+    I["at"]="網站憑證"
     if ca is not None:
         try: certs[0].verify_directly_issued_by(ca)
         except Exception: raise Bad("這個網站的憑證是假的")
@@ -160,10 +177,21 @@ def unlock(d,pub,ca=None):
                 except Exception: pass
         try: PolicyBuilder().time(T).store(Store(rs)).build_server_verifier(x509.DNSName(p["host"])).verify(certs[0],certs[1:])
         except Exception: raise Bad("這個網站的憑證不可信")
+    who=certs[0].issuer.get_attributes_for_oid(NameOID.COMMON_NAME) or certs[0].issuer.get_attributes_for_oid(NameOID.ORGANIZATION_NAME)
+    done.append(("網站憑證",f"發給 {p['host']}，簽發者 {who[0].value if who else '不明'}，有效到 {certs[0].not_valid_after_utc:%Y-%m-%d}"))
+    I["at"]="解開內容"; k,iv=opener(K["SERVER_TRAFFIC_SECRET_0"],S); app=b"";post=b"";first=None
+    for seq,r in enumerate(R[nh:]):
+        ty,x=op(k,iv,seq,r)
+        if ty==23: first=first or r[1]; app+=x
+        elif ty==22: post+=x
+    PM=msgs(post)
+    if any(t!=4 for t,_ in PM) or sum(len(m) for _,m in PM)!=len(post): raise Bad("連線中途換過鑰匙，不收")
     head,_,body=app.partition(b"\r\n\r\n"); low=head.lower(); m=re.search(rb"(?m)^content-length: *(\d+)",low)
     if m and int(m[1])!=len(body): raise Bad("頁面不完整")
     if b"transfer-encoding: chunked" in low: body=dechunk(body)
     if len(body)>BIG: raise Bad("頁面太大")
+    st=head.split(b"\r\n")[0].decode("latin1")[:40]
+    done.append(("解開內容",f"{len(R)-nh} 筆、{len(app):,} 位元組。密文 {first[:8].hex(' ')}… 解開是「{st}」" if first else "裡面沒有內容"))
     return head.decode("latin1"),body.decode("utf8","replace")
 def asked(d):
     """使用者當時要的是哪個網站的哪個網址。沒交出「我→網站」那一半鑰匙就看不到，回傳 None。"""
@@ -206,11 +234,11 @@ def visible(h):
     """把網頁變成人看得到的一行一行字。註解和 script、style、title 等裡面的字不算。
     手寫的簡化版，一路往前掃、不回頭；遇到沒關好的註解或標籤，後面全部不算。跟瀏覽器不保證完全一樣。"""
     if len(h)>BIG: raise Bad("頁面太大")
-    out=[];i=0
+    out=[];i=0; T=lambda s: re.sub(r"[\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]"," ",html.unescape(s))   # 原始碼裡的換行，瀏覽器當成空白；只有標籤才會換行
     while True:
         j=h.find("<",i)
-        if j<0: out.append(h[i:]); break
-        out.append(h[i:j]); c=h[j+1:j+2]
+        if j<0: out.append(T(h[i:])); break
+        out.append(T(h[i:j])); c=h[j+1:j+2]
         if h.startswith("<!--",j):
             if h.startswith(">",j+4): i=j+5; continue
             if h.startswith("->",j+4): i=j+6; continue
@@ -236,7 +264,7 @@ def visible(h):
             e=_RAW[name].search(h,i); m=_ATTR.match(h,e.end()) if e else None
             if not m: break
             i=m.end()
-    return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in html.unescape("".join(out)).split("\n")) if x]
+    return [x for x in (re.sub(r"[ \t\u3000]+"," ",l).strip() for l in "".join(out).split("\n")) if x]
 norm=lambda s: re.sub(r"(?<![0-9A-Za-z]) | (?![0-9A-Za-z])","",re.sub(r"\s+"," ",s.strip()))   # 空白不算，但英數字中間的要留（「1 15」和「11 5」不一樣）
 flat=lambda s: re.sub(r"\s+","",s).casefold()   # 查網址用：空白和大小寫都不管
 def stamp(pubs):
@@ -273,40 +301,52 @@ def echo(q,u):
     寧可錯擋。網站若把網址裡的字換過寫法（例如簡繁轉換）再印出來，還是查不到。"""
     if not u: return False
     F,vals,G=u; x=flat(q); return (len(x)>=2 and x in F) or any(v in x for v in vals) or not G.isdisjoint(grams(x))
-def verify(e,pubs,ca=None,need=2,need_url=True,at=None):
-    """核對一份證物：要有 need 個見證人在差不多的時間、同一個網站看到這句話。
-    quote 是字串：要整句出現在頁面的「同一行」裡。quote 是 list：整頁每一行都要一樣。
+def verify(e,pubs,ca=None,need=2,need_url=True,exact=False,at=None):
+    """核對一份證物：要有 need 個見證人在差不多的時間、同一個網址看到這句話。
+    quote 是字串：exact=True 要剛好等於頁面上完整的一行；exact=False 只要整句出現在同一行裡（比較鬆，可以斷章取義）。
+    quote 是 list：整頁每一行都要一樣。
     need_url=False 才接受看不到網址的證物（登入後的頁面），這種證物比較弱。
-    at={見證人:[第幾行,…]}：quote 是 list 時，每一句都要剛好是那個見證人看到的第幾行，一字不差。"""
+    每一票的 steps 記下每一步查到什麼、壞在哪一步；line 是那個見證人的紀錄裡對上的（或最接近的）那一行。"""
     votes=[];seen=set(); q=e.get("quote"); whole=isinstance(q,list); Q=[norm(str(x)) for x in q] if whole else [norm(str(q or ""))]
     for d in e.get("證詞",[]):
-        v={"who":str(d.get("who")),"ok":False}; votes.append(v)
+        v={"who":str(d.get("who")),"ok":False}; votes.append(v); I={"at":"見證人簽名"}
         try:
             if v["who"] not in pubs: raise Bad("不認識這個見證人")
             if v["who"] in seen: raise Bad("同一個見證人重複作證")
-            seen.add(v["who"]); _,body=unlock(d,pubs[v["who"]],ca); L=visible(body); N=[norm(l) for l in L]; v["t"]=d["p"]["t"]; v["time"]=when(v["t"]); v["host"]=str(d["p"]["host"]).lower(); a=asked(d)
+            seen.add(v["who"]); _,body=unlock(d,pubs[v["who"]],ca,I); L=visible(body); N=[norm(l) for l in L]; v["t"]=d["p"]["t"]; v["time"]=when(v["t"]); v["host"]=str(d["p"]["host"]).lower(); v["url"]=None
+            I["at"]="當時開的網址"; a=asked(d)
             if a is None:
                 if need_url: raise Bad("沒交出網址那一半的鑰匙，分不出這句是不是網址自己帶進去的")
             else:
-                path=a; v["url"]="https://"+v["host"]+path
-                u=urltext(path)
+                v["url"]="https://"+v["host"]+a; I["done"].append(("當時開的網址",urllib.parse.unquote(v["url"])))
+                I["at"]="不是網址帶進去的"; u=urltext(a)
                 if any(echo(x,u) for x in Q): raise Bad("這句話裡有網址自己帶進去的字，分不出是不是網站說的")
-            if whole: hit=bool(Q) and all(Q) and (N==Q if at is None else len(at[v["who"]])==len(Q) and all(i<len(N) and N[i]==x for i,x in zip(at[v["who"]],Q)))
+                I["done"].append(("不是網址帶進去的","這句話裡沒有網址上的字"))
+            I["at"]="紀錄裡有這一句"
+            if whole: hit=bool(Q) and all(Q) and (N==Q if at is None else len(at[v["who"]])==len(Q) and all(i<len(N) and N[i]==x for i,x in zip(at[v["who"]],Q)))   # at：每個見證人那份裡，這幾句各在第幾行
+            elif exact: hit=bool(Q[0]) and Q[0] in N
             else: hit=bool(Q[0]) and any(Q[0] in n for n in N)
-            if hit: v.update(ok=True,line="" if whole else next(l for l,n in zip(L,N) if Q[0] in n))
-            else: v.update(why="這個時候網站送出的不是這句",line="" if whole else max(L,key=lambda l:difflib.SequenceMatcher(None,norm(l),Q[0]).ratio(),default=""))
+            part=next((l for l,n in zip(L,N) if Q[0] and Q[0] in n),None) if not whole else None   # 包含這句話的那一行
+            if whole: v["line"]=""
+            elif hit: v["line"]=next(l for l,n in zip(L,N) if Q[0]==n) if exact else part
+            else: v["line"]=part or max(L[:3000],key=lambda l:difflib.SequenceMatcher(None,norm(l),Q[0]).ratio(),default="")
+            if hit and exact and not whole: k=N.index(Q[0]); v["around"]=[L[k-1] if k else "",L[k+1] if k+1<len(L) else ""]   # 這一行的前一行和後一行
+            if hit: v["ok"]=True; I["done"].append(("紀錄裡有這一句","有，一字不差" if exact or whole else "有"))
+            else: v["why"]="只對上那一行的一部分，不算" if part else "這個時候網站送出的不是這句"
         except Bad as x: v["why"]=str(x)
         except Exception: v["why"]="證物格式壞掉了"
-    # 見證人各自報時間，所以要有 need 個人的時間和網站互相對得上
+        v["steps"]=[{"name":n,"ok":True,"detail":t} for n,t in I.get("done",[])]+([] if v["ok"] else [{"name":I["at"],"ok":False,"detail":v["why"]}])
+    # 見證人各自報時間，所以要有 need 個人的時間、網站、網址互相對得上
     oks=sorted((v for v in votes if v["ok"]),key=lambda v:v["t"]); best=[]
     for a in oks:
-        g=[v for v in oks if 0<=v["t"]-a["t"]<=300 and v["host"]==a["host"]]
+        g=[v for v in oks if 0<=v["t"]-a["t"]<=300 and v["host"]==a["host"] and v["url"]==a["url"]]
         if len(g)>len(best): best=g
     ok=len(best)>=need
     if ok:
         for v in oks:
-            if v not in best: v.update(ok=False,why="時間或網站跟其他見證人對不上")
-    return {"ok":ok,"n":len(best),"votes":votes,"quote":q,"time":when(best[0]["t"]) if ok else None,"line":next((v["line"] for v in (best if ok else votes) if v.get("line")),None)}
+            if v not in best: v.update(ok=False,why="時間或網址跟其他見證人對不上"); v["steps"].append({"name":"跟其他見證人對得上","ok":False,"detail":v["why"]})
+    # 回報的時間取「倒數第 need 個」：三個人都對得上時是中間那個，一個人亂報也拉不動
+    return {"ok":ok,"n":len(best),"votes":votes,"quote":q,"time":when(best[len(best)-need]["t"]) if ok else None,"span":[when(best[0]["t"]),when(best[-1]["t"])] if ok else None,"url":best[0]["url"] if ok else None,"line":next((v["line"] for v in (best if ok else votes) if v.get("line")),None)}
 
 # ---------- 給觀眾用的造假工具 ----------
 def bribe(d,w,*swaps,t=None,page=None):

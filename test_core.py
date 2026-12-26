@@ -10,6 +10,7 @@ def page(path):
     if path.startswith("/search"): return b"","<p>搜尋："+urllib.parse.unquote_plus(path.split("q=")[1])+"</p>"
     if path=="/split": return b"","<p>老闆：這台保固</p><p>九年，壞了免費修。</p>"
     if path in GLUE: return b"",GLUE[path]
+    if path=="/post": return b"","<p>網友留言：</p><p>"+NEW+"</p>"
     if path=="/attr": return b"","<p>老闆：這台保固一年。</p><a title=\"x>"+NEW+"\">連結</a>"
     if path=="/scriptx": return b"","<p>老闆：這台保固一年。</p><script>var a=\"</scriptx><p>"+NEW+"</p>\";</script>"
     if path=="/header": return b"","<head><script>var a=\"</head><p>"+NEW+"</p>\";</script></head><p>老闆：這台保固一年。</p>"
@@ -41,6 +42,16 @@ def br(names,src=e,quote=NEW,**k):
 add("把五年改成十年",q("老闆：這台保固十年，壞了免費修。")); add("加一句運費我出",q(Q+"運費我出。")); add("刪掉一半再接",q("老闆：這台保固五年，免費修。")); add("換說話的人",q("你：這台保固五年，壞了免費修。")); add("空白的話",q(""))
 add("整頁比對時刪掉一行",q([Q])); add("整頁比對時把兩行對調",q(["你：好，那我先匯款。",Q]))
 T.append(("把兩行拼成一句沒說過的話",cap("/split",NEW))); T+=[("把兩格的字黏成一句（"+n+"）",cap(p,NEW)) for n,p in (("名詞和解釋","/dtdd"),("兩個區塊","/section"),("沒寫結尾的段落","/nop"),("包在裡面的區塊","/nest"),("表格的格子","/td"))]; T.append(("把字藏在標籤的屬性裡",cap("/attr",NEW))); T.append(("把字藏在 script 裡，用 </scriptx> 假裝結束",cap("/scriptx",NEW))); T.append(("把字藏在 head 的 script 裡，用 </head> 假裝結束",cap("/header",NEW))); T.append(("把字藏在沒關的引號後面",cap("/quote",NEW))); T.append(("拿註解裡看不到的字當證據",cap("/hidden",NEW)))
+QQ="老闆：這台保固一年，壞了免費修。"; pa=cap("/a",QQ); pb=cap("/b",QQ); T.append(("拿兩個不同網址的證詞湊兩票",{"quote":QQ,"證詞":[pa["證詞"][0],pb["證詞"][1]]}))
+po=cap("/chat",QQ); pu=cap("/post",NEW); T.append(("只收買一個，另一票拿同站留言頁來湊",{"quote":NEW,"證詞":[bribe(po["證詞"][0],W[0],(QQ,NEW)),pu["證詞"][1],po["證詞"][2]]}))
+def refin(d):
+    """把握手結尾（Finished）的檢查碼改掉一個位元，用握手鑰匙重新加密，再請見證人簽名。"""
+    x=copy.deepcopy(d); _,S=suite(x["p"]); k,iv=opener(x["keys"]["SERVER_HANDSHAKE_TRAFFIC_SECRET"],S); R=[list(r) for r in records(bytes.fromhex(x["p"]["s"]))]; E=[i for i,r in enumerate(R) if r[0]==23]; hs=b""
+    for q,i in enumerate(E):
+        pt=k.decrypt((iv^q).to_bytes(12,"big"),R[i][2],R[i][1]); hs+=pt[:-1]
+        if any(m[0]==20 for m in msgs(hs)): pt=pt[:-2]+bytes([pt[-2]^1])+pt[-1:]; R[i][2]=k.encrypt((iv^q).to_bytes(12,"big"),pt,R[i][1]); break
+    x["p"]["s"]=b"".join(r[1]+r[2] for r in R).hex(); x["sig"]=bw(d).sign(x["p"]); return x
+T.append(("握手結尾的檢查碼被改過（見證人還幫忙重簽）",{"quote":QQ,"證詞":[refin(d) for d in po["證詞"]]}))
 # 二、動證物
 add("改見證時間",each(lambda d:d["p"].update(t=1))); add("改網站名稱",each(lambda d:d["p"].update(host="bank.test"))); add("改加密資料一個字",each(lambda d:d["p"].update(s=d["p"]["s"][:-9]+("0" if d["p"]["s"][-9]!="0" else "1")+d["p"]["s"][-8:]))); add("砍掉後半段",each(lambda d:d["p"].update(s=d["p"]["s"][:len(d["p"]["s"])//2])))
 add("拿別次的鑰匙",lambda x:[a.update(keys=b["keys"]) for a,b in zip(x["證詞"],e1["證詞"])] and None); add("換成別次的證詞",lambda x:x.update(證詞=e1["證詞"]))
@@ -85,6 +96,8 @@ def tack(d,side,inner):
     hd=b"\x17\x03\x03"+struct.pack(">H",len(inner)+16); x["p"][side]+=(hd+k.encrypt((iv^(len(E)-st)).to_bytes(12,"big"),inner,hd)).hex(); x["sig"]=bw(d).sign(x["p"]); return x
 for n,side,inner,want in (("網站那一半多一張下次連線用的票（正常，應該要過）","s",b"\x04\0\0\x01\0\x16",None),("網站那一半中途換鑰匙","s",b"\x18\0\0\x01\0\x16","連線中途換過鑰匙，不收"),("使用者那一半中途換鑰匙","c",b"\x18\0\0\x01\0\x16","連線中途換過鑰匙，不收")):
     r=ok({**e,"證詞":[tack(d,side,inner) for d in e["證詞"]]}); good=r["ok"] if want is None else (not r["ok"] and all(v.get("why")==want for v in r["votes"])); print("換鑰匙規則：",n,"→","符合預期" if good else "不對！！ "+str(r["votes"]))
+tt=sorted(d["p"]["t"] for d in e["證詞"][1:]); r=ok(br("甲",quote=Q,t=tt[0]-299)); print("收買一個把時間往前調 299 秒：","回報的時間沒被拉走" if r["ok"] and r["n"]==3 and r["time"]==when(tt[0]) else "時間被拉走了！！ "+str(r["time"]))
+r=verify(e,P,CA[1],exact=True); r2=verify({**e,"quote":Q[:8]},P,CA[1],exact=True); r3=verify({**e,"quote":Q[:8]},P,CA[1]); print("整行比對：","整行通過、半句不收（鬆的比法才收半句）" if r["ok"] and not r2["ok"] and r3["ok"] else "不對！！")
 r=ok(br("甲",quote=Q,t=e["證詞"][0]["p"]["t"]-10**7)); print("收買一個只改時間：",f"內容仍通過，時間還是另外兩個見證人的（{r['n']}/3）" if r["ok"] and r["time"]==when(e["證詞"][1]["p"]["t"]) else "時間被改掉了！！")
 print("極限：三個收買兩個 →","騙得過" if ok(br("甲乙"))["ok"] else "抓到")
 word[0]="一年"; el=cap("/chat","老闆：這台保固一年，壞了免費修。",cookie="login=abcdef999"); j=json.dumps(el)

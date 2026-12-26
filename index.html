@@ -1,64 +1,168 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>截圖是你 P 的</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>截圖是你 P 的</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--ink:#14161c;--blue:#1f3fd0;--red:#d3222a;--bg:#e9ecf1;--line:#c9ced8;--mute:#5a6170}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif}
-main{max-width:1240px;margin:auto;padding:20px 32px 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:22px 36px;align-items:start}
-h1{grid-column:1/-1;margin:0;font-size:44px;line-height:1.15;font-weight:800}h1 small{display:block;font-size:20px;font-weight:400;color:var(--mute);margin-top:8px}
-.chat{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.bar{background:#2b3040;color:#fff;padding:9px 18px;font-weight:700}
-#log{padding:14px 18px 16px;display:flex;flex-direction:column;gap:6px}.m{max-width:82%}.m.me{align-self:flex-end}.who{font-size:14px;color:var(--mute)}.me .who{text-align:right}
-.b{background:#eef0f5;border-radius:12px;padding:6px 14px;font-size:21px;outline:2px dashed transparent;outline-offset:2px;min-height:44px;overflow-wrap:anywhere}.me .b{background:#d9ecd9}.m:not(.me) .b{outline-color:#9aa3b5}.b:hover{outline-color:#5a6170}.b:focus{outline-color:var(--blue)}
-.b.bad{background:#fde3e4;outline:2px solid var(--red)}.fix{margin-top:7px;color:var(--red);font-size:18px;font-weight:700}.fix.gone{color:var(--mute);text-decoration:line-through}.b.won{background:#fff4d6;outline:2px solid #8a5a00}.m .b.bad{outline:2px solid var(--red)}.m .b.won{outline:2px solid #8a5a00}
-button{font:inherit;font-weight:700;border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:9px 18px;cursor:pointer}button:hover{background:#f3f5fa}button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
-.go{background:var(--ink);color:#fff;font-size:24px;width:100%;padding:14px}.go:hover{background:#2d3242}.row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
-#v{font-size:60px;line-height:1.12;font-weight:800;margin:0}#v.y{color:var(--blue)}#v.n{color:var(--red)}#v.k{color:#8a5a00}#why{font-size:22px;margin:10px 0 0;min-height:70px}
-#who{margin:14px 0 0;font-size:18px;color:var(--mute)}.seals{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:22px 0 14px}.s{text-align:center}
-.seal{width:100%;max-width:158px;aspect-ratio:1;margin:auto;border-radius:50%;border:3px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mute);background:#f6f7fa}
-.seal b{font-size:34px;line-height:1}.seal span{font-size:23px;font-weight:800;margin-top:4px}
-.seal.y{border:6px double var(--blue);color:var(--blue);background:#fff;transform:rotate(-7deg)}.s:nth-child(2) .seal.y{transform:rotate(4deg)}.s:nth-child(3) .seal.y{transform:rotate(-2deg)}.seal.n{border:4px solid var(--red);color:var(--red);background:#fff}.seal.k{border:6px double #8a5a00;color:#8a5a00;background:#fff4d6}
-.s button{margin-top:12px;font-size:16px;padding:6px 12px}.s button[aria-pressed=true]{background:#8a5a00;border-color:#8a5a00;color:#fff}
-.tabs{grid-column:1/-1;display:flex;gap:8px;margin-top:-8px}.tabs button{font-size:17px;padding:6px 16px}.tabs button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
-.win{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.win form{display:flex;gap:8px;margin:0;padding:9px 12px;background:#2b3040}.win input{font:inherit;font-size:16px;flex:1;min-width:0;padding:5px 14px;border:0;border-radius:999px}.win form button{font-size:16px;padding:4px 16px;border-color:#fff}
-.chips{display:flex;gap:8px;flex-wrap:wrap;padding:9px 12px;background:#f6f7fa;border-bottom:1px solid var(--line)}.chips button{font-size:15px;font-weight:400;padding:3px 12px;border-width:1px;border-radius:999px}
-#page{position:relative;height:clamp(200px,calc(100vh - 440px),520px);overflow:auto;padding:8px 0}.ln{padding:3px 18px;font-size:19px;line-height:1.5;overflow-wrap:anywhere;outline:2px dashed transparent;outline-offset:-3px;border-radius:8px}.ln:hover{outline-color:#9aa3b5}.ln:focus{outline-color:var(--blue);background:#f3f6ff}.ln.hint{background:#eef3ff;outline-color:#9aa3b5}.ln.bad{background:#fde3e4;outline:2px solid var(--red)}.ln.won{background:#fff4d6;outline:2px solid #8a5a00}
-.tip{padding:6px 18px 0;font-size:15px;font-weight:700;color:var(--blue)}#page .fix{margin:2px 18px 6px;font-size:16px}#page .wait{padding:40px 18px;color:var(--mute)}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:18px;gap:22px}h1{font-size:34px}#v{font-size:42px}.seal b{font-size:24px}.seal span{font-size:16px}.s button{padding:6px 8px}}
-@media(min-width:861px) and (max-height:860px){main{padding:12px 28px 10px;gap:12px 32px}h1{font-size:32px}h1 small{display:inline;font-size:17px;margin:0 0 0 14px}.tabs{margin:0}.tabs button{font-size:16px;padding:3px 14px}.bar{padding:5px 18px}#log{padding:8px 18px 12px;gap:3px}.b{font-size:18px;padding:3px 14px;min-height:36px}.fix{font-size:16px;margin-top:3px}.go{font-size:21px;padding:8px}.row{margin-top:8px}.row button:not(.go){font-size:16px;padding:5px 14px}#page{height:clamp(150px,calc(100vh - 340px),520px)}#v{font-size:48px}#why{font-size:19px;margin-top:6px;min-height:60px}#who{margin-top:4px;font-size:16px}.seals{margin:12px 0 10px}.seal{max-width:138px}.s button{margin-top:8px}}
-@media(prefers-reduced-motion:no-preference){.seal.y,.seal.k,.seal.n{animation:st .22s ease-out backwards}.s:nth-child(2) .seal{animation-delay:.25s}.s:nth-child(3) .seal{animation-delay:.5s}@keyframes st{from{scale:1.5;opacity:0}}}
-</style>
-<main><h1>截圖是你 P 的<small id="sub"></small></h1>
-<div class="tabs"><button id="tr" aria-pressed="true">真的網站</button><button id="tc" aria-pressed="false">換你當老闆</button></div>
-<section><div id="realp"><div class="win"><form id="f"><input id="u" type="url" required placeholder="https:// 開頭的公開網頁" aria-label="網址"><button>存證</button></form><div class="chips" id="chips"></div><div id="page"></div></div></div>
-<div id="chatp" hidden><div class="chat"><div class="bar">相機賣場聊天室</div><div id="log"></div></div></div>
-<div class="row"><button class="go" id="go">拿去核對</button></div><div class="row"><button id="undo">還原這一頁</button><button id="ev">帶走證物</button><button id="later" hidden>老闆事後偷改</button><button id="reset" hidden>重來</button></div></section>
-<section aria-live="polite"><p id="v"></p><p id="why"></p><p id="who"></p><div class="seals" id="seals"></div><p id="time" style="color:var(--mute);margin:0"></p></section></main>
+:root{--bg:#f2efe8;--card:#fbfaf6;--ink:#1d1c1a;--dim:#77726a;--line:#d8d3c7;--red:#b8321f;--green:#1c7a4a;--amber:#9a6200;--m:#14161a;--m2:#1d2026;--mt:#e7e4dc;--md:#8b9099;--mg:#62d08e;--mr:#ff7663;--ma:#f0b94b}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+.mono{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+header{padding:10px 18px 8px;display:flex;align-items:center;gap:16px}#why{flex:1;font-size:14px;line-height:1.45}
+#task{margin:0 18px 10px;padding:8px 14px;background:var(--ink);color:var(--bg);border-radius:8px;font-size:15px;display:flex;gap:14px;align-items:baseline}#task b{font-size:13px;letter-spacing:.1em;color:#f0b94b;white-space:nowrap}#task span{flex:1}#task small{color:#b9b4a8;white-space:nowrap}
+h1{font-size:21px;margin:0;white-space:nowrap}
+#log q{color:var(--red);quotes:"「" "」"}
+#log{position:absolute;right:18px;top:54px;width:560px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:14px 16px;z-index:5;box-shadow:0 12px 40px #0003;font-size:13px}
+#log h3{margin:0 0 6px;font-size:14px}#log li{margin:4px 0}#log .fix{color:var(--green)}
+main{flex:1;min-height:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.05fr 1.25fr}
+section{min-height:0;display:flex;flex-direction:column;padding:12px 16px 14px;border-right:1px solid var(--line);overflow:auto}section>*{flex-shrink:0}
+h2{font-size:13px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;letter-spacing:.06em;white-space:nowrap}
+h2 i{font-style:normal;font-size:11px;border:1px solid currentColor;border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center}
+h2 small{font-weight:400;color:var(--dim);letter-spacing:0;white-space:normal}
+#chips{display:flex;flex-wrap:wrap;gap:6px}#chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#urlrow{display:flex;gap:6px;margin:8px 0}#url{flex:1;min-width:0;font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+#meta{font-size:12px;color:var(--dim);min-height:18px;word-break:break-all}
+#boss{font-size:12.5px;background:#fff6d8;border:1px solid #e4d08a;border-radius:6px;padding:6px 9px;margin-top:6px}
+#shopbox{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;margin-top:8px;display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:end}#shopbox textarea,#shopbox input{font:inherit;width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;resize:none}#shopbox .row{grid-column:1/3;display:flex;gap:8px;font-size:12px}#shopbox .row button{font-size:12px;padding:2px 8px}
+details{margin-top:10px}summary{cursor:pointer;font-size:12.5px;color:var(--dim);margin-bottom:6px}details #acts2{display:flex;gap:8px;margin:2px 0 4px}
+#lines{flex:1 1 0;min-height:160px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.ln{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #ebe7dc;border-radius:0;background:none;padding:5px 10px;font-size:13px}
+.ln:hover{background:#efeadd}.ln.on{background:var(--ink);color:var(--bg)}
+label.cap{font-size:12px;color:var(--dim);margin:2px 0 3px;display:block}
+#claim{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:#fff;resize:none}
+#orig{font-size:12px;color:var(--dim);min-height:18px;margin:3px 0 8px}
+.card{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:7px 10px;margin-bottom:7px}
+.card.br{border-color:var(--red);background:#fbeeea}
+.ct{display:flex;align-items:center;gap:8px}.ct b{font-size:15px}.ct span{flex:1;font-size:11px;color:var(--dim)}
+.bribe{white-space:nowrap}.card.br .bribe{background:var(--red);color:#fff;border-color:var(--red)}
+.hex{font-size:11.5px;margin-top:5px;display:flex;flex-wrap:wrap;gap:2px;color:#4b4741}
+.hex span{padding:0 2px;border-radius:3px;cursor:pointer}.hex span:hover{background:#e4dfd2}.hex span.f{background:var(--red);color:#fff}
+#acts{display:flex;gap:8px;margin:8px 0 8px}#go{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:7px 16px;font-size:15px;flex:1}
+#hint{font-size:13.5px;border-left:3px solid var(--ink);padding:2px 0 2px 10px;min-height:42px}#hint.err{border-color:var(--red);color:var(--red)}
+#honest{margin-top:auto;padding-top:14px;font-size:11.5px;color:var(--dim);line-height:1.5}
+#c3{background:var(--m);color:var(--mt);border-right:0}#c3 h2 small{color:var(--md)}
+#about{font-size:12px;color:var(--md);line-height:1.5;margin-bottom:8px}
+#out{flex:1}#out.stale{opacity:.35}
+.verdict{font-size:38px;font-weight:700;line-height:1.1;letter-spacing:.04em}.verdict.ok{color:var(--mg)}.verdict.bad{color:var(--mr)}
+.vs{margin:2px 0 8px;font-size:13px;color:var(--mt)}.vs span{color:var(--md)}
+.hit{background:var(--ma);color:#000;border-radius:6px;padding:6px 10px;margin:6px 0;font-weight:700}
+h4{margin:10px 0 4px;font-size:11.5px;font-weight:400;color:var(--md);letter-spacing:.08em}
+.rec{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:4px 8px;background:var(--m2);border-radius:5px;margin-bottom:3px;font-size:13.5px;border-left:3px solid var(--mg)}
+.rec.ctx{border-left-color:#4a4f58;font-size:12.5px;color:var(--md)}.rec.ctx b{font-weight:400;white-space:nowrap}.rec.ctx{grid-template-columns:44px 1fr}.rec.diff{border-left-color:var(--ma)}.rec.diff .rt{color:var(--ma)}.rec.none{border-left-color:var(--mr)}.rec.none .rt{color:var(--mr)}
+.grid{display:grid;column-gap:8px;row-gap:3px;font-size:12px;align-items:baseline}
+.grid>*{animation:in .25s both}.grid .hd{color:var(--md);text-align:center}.grid .c{text-align:center;font-weight:700}
+.grid .y{color:var(--mg)}.grid .n{color:var(--mr)}.grid .skip{color:#4a4f58}.grid .sd{color:var(--md);font-size:11px;word-break:break-all;line-height:1.35}.grid .sd.n{color:var(--mr)}
+@keyframes in{from{opacity:0;transform:translateY(3px)}}
+#drop{margin-top:10px;border:1px dashed #4a4f58;border-radius:6px;padding:8px 10px;font-size:12px;color:var(--md);text-align:center;cursor:pointer}#drop.over{border-color:var(--mg);color:var(--mg)}
+@media(max-width:900px){main{grid-template-columns:1fr}section{border-right:0;border-bottom:1px solid var(--line)}body{height:auto}}
+</style></head><body>
+<header><h1>截圖是你 P 的</h1><div id="why">聊天截圖按 F12 就能改，真的截圖也能被一句「你 P 的」賴掉。這裡不看截圖：三個見證人各自封存網站當時送出的加密資料，核驗機只認那個。</div><button id="logb">帶回家的題目・被找到過的洞</button></header>
+<div id="task"><b>任務</b><span>讓右邊的核驗機收下一句<u>老闆沒講過的話</u>。你可以在賣場留言、搜尋，選要存證哪個網址，再決定要主張哪一句。</span><small id="wall"></small></div>
+<div id="log" hidden></div>
+<main>
+<section id="c1"><h2><i>1</i>網站<small>三個見證人各自幫你開這一頁，封存它送來的加密資料</small></h2>
+ <div id="chips"></div>
+ <div id="urlrow"><input id="url" placeholder="或貼一個 https 網址" spellcheck="false"><button id="grab">存證</button></div>
+ <div id="shopbox" hidden>
+  <textarea id="say" rows="2" placeholder="在賣場留言（可以換行）" spellcheck="false"></textarea><button id="sayb">留言並存證</button>
+  <input id="find" placeholder="在賣場搜尋" spellcheck="false"><button id="findb">搜尋並存證</button>
+  <div class="row"><button id="resetb">賣場恢復原狀</button><button id="laterb">讓老闆事後改口（十秒例子）</button></div></div>
+ <div id="meta"></div><div id="boss" hidden></div>
+ <div id="lines"></div></section>
+<section id="c2"><h2><i>2</i>你手上的證物<small>你要拿它主張什麼，隨你寫</small></h2>
+ <label class="cap" for="claim">這份證物主張：網站送出過這一句</label>
+ <textarea id="claim" rows="2" spellcheck="false" disabled></textarea>
+ <div id="orig"></div>
+ <div id="acts"><button id="go" disabled>送核驗機 →</button></div>
+ <div id="hint">賣場正在存證…</div>
+ <details id="adv"><summary>進階：三份加密紀錄（動一個位元、收買見證人、下載證物檔）</summary>
+  <label class="cap">下面是每一份密文的開頭；點一格就動一個位元</label>
+  <div id="wits"></div>
+  <div id="acts2"><button id="undo" disabled>復原</button><button id="save" disabled>下載這份證物</button></div></details>
+ <div id="honest">老實說：三個見證人現在都跑在這台筆電上，「收買」是攤位程式拿那個見證人的私鑰，照你改的樣子重做一份紀錄。真的要用，得是三個互不相識的人各自架。核驗機是另一支程式，它拿到的只有檔案。</div></section>
+<section id="c3"><h2><i>3</i>核驗機<small class="mono">verify.py</small></h2>
+ <div id="about"></div>
+ <div id="out"></div>
+ <div id="drop">把任何一份證物檔拖進來核驗（別人做的、你自己改過的都可以）<input id="pickf" type="file" accept=".json,application/json" hidden></div></section>
+</main>
 <script>
-const $=i=>document.getElementById(i),N=["甲","乙","丙"];let S,G,PG=[],mode="real",bribed=new Set(),busy=false;
-const SUB={real:"這是真的網頁。點任何一句，改成你想要的，看你騙不騙得過三個見證人。",chat:"這是我們自己架的賣場。改老闆的話，或是換你當老闆，事後偷改自己的網站。"};
-const post=async(p,b={})=>{try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return await r.json()}catch(e){return{error:"程式沒在跑，請重新啟動"}}};
-const limit=r=>r.n>2?"三個都被你收買了，沒有人說實話。這就是它的極限。":"三個收買了兩個，說實話的那個被蓋過去。這就是它的極限。";
-const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-function seals(votes,sneaky){$("seals").replaceChildren(...N.map((n,i)=>{const v=votes&&votes[i],b=bribed.has(n),s=el("div","s"),c=el("div","seal"+(v?(v.ok?(b&&v.lied?" k":" y"):sneaky?" y":" n"):""));c.append(el("b","",n),el("span","",v?(v.ok?(b&&v.lied?"幫你說謊":"有看到"):sneaky?"記得原話":"沒這句"):"見證人"));const k=el("button","",b?"已收買":"收買他");k.setAttribute("aria-pressed",b);k.setAttribute("aria-label",(b?"取消收買":"收買")+"見證人"+n);k.onclick=()=>{if(busy)return;b?bribed.delete(n):bribed.add(n);votes?check():seals();$("seals").children[i].querySelector("button").focus()};s.append(c,k);return s}))}
-function draw(){$("log").replaceChildren(...S.now.map(([w,t])=>{const m=el("div","m"+(w=="你"?" me":"")),b=el("div","b",t);b.contentEditable="plaintext-only";b.spellcheck=false;b.setAttribute("role","textbox");b.setAttribute("aria-label",w+"說的話，可以改");b.oninput=()=>{if(b.textContent.length>40)b.textContent=b.textContent.slice(0,40);clear()};b.onkeydown=e=>{if(e.key=="Enter"&&!e.isComposing){e.preventDefault();b.blur();check()}};m.append(el("div","who",w=="老闆"?"老闆（點一下就能改）":w),b);return m}));$("time").textContent="三個見證人在 "+S.time+" 各自連到網站存證";clear()}
-function clear(){document.querySelectorAll(".fix").forEach(x=>x.remove());document.querySelectorAll(".b,.ln").forEach(x=>x.classList.remove("bad","won"));$("v").className="";$("v").textContent=mode=="chat"?"先改一句老闆的話":"先改一句話";$("why").textContent="";seals()}
-async function check(){if(mode=="real")return judge();if(busy)return;busy=true;$("go").disabled=true;const B=[...document.querySelectorAll(".b")],r=await post("/check",{lines:B.map(x=>x.textContent),bribed:[...bribed]});busy=false;$("go").disabled=false;clear();if(r.error){$("v").textContent="沒有核對成功";$("why").textContent=r.error;return}
-const lied=r.changed.length>0,sneaky=!r.ok&&!!S.later&&B.every((x,i)=>x.textContent==S.now[i][1]);r.votes.forEach(v=>v.lied=lied);seals(r.votes,sneaky);
-const mark=(c,f)=>r.changed.forEach(i=>{B[i].classList.add(c);B[i].parentElement.append(el("div",f,"當時是："+r.true[i]))});
-if(r.ok&&!lied){$("v").className="y";$("v").textContent="是真的";$("why").textContent="三個見證人都看到網站送出一樣的字。"}
-else if(r.ok){$("v").className="k";$("v").textContent="假的變真的了";$("why").textContent=limit(r);mark("won","fix gone")}
-else if(sneaky){$("v").className="y";$("v").textContent="老闆賴不掉";$("why").textContent=bribed.size?"他剛剛改了網站，但沒被收買的見證人還記得當時那句。":"他剛剛改了網站，但三個見證人都記得當時那句。";mark("bad","fix")}
-else{$("v").className="n";$("v").textContent="這是 P 的";$("why").textContent=r.n?"有 "+r.n+" 個見證人幫你說謊，還差一個。":"網站當時送出的不是這樣。";mark("bad","fix")}}
-// ---- 真的網站 ----
-function page(){const P=$("page");P.replaceChildren(...G.lines.flatMap((t,i)=>{const d=el("div","ln"+(i==G.focus?" hint":""),t);d.contentEditable="plaintext-only";d.spellcheck=false;d.setAttribute("role","textbox");d.setAttribute("aria-label","網頁上的一句話，可以改");d.oninput=()=>{if(d.textContent.length>200)d.textContent=d.textContent.slice(0,200);clear()};d.onkeydown=e=>{if(e.key=="Enter"&&!e.isComposing){e.preventDefault();d.blur();judge()}};return i==G.focus?[el("div","tip","試試改下面這句 ↓"),d]:[d]}));const h=P.querySelector(".tip");P.scrollTop=h?h.offsetTop-6:0;$("u").value=G.url;$("time").textContent="三個見證人在 "+G.time+" 各自連到 "+G.host+" 存證";clear()}
-async function grab(url,focus){if(busy)return;busy=true;$("go").disabled=true;G=null;bribed.clear();clear();[...$("chips").children].forEach(c=>c.setAttribute("aria-pressed",c.dataset.u==url));$("u").value=url;$("page").replaceChildren(el("div","wait","三個見證人正在各自打開這一頁…"));$("v").textContent="存證中";$("time").textContent="";const r=await post("/grab",{url,focus});busy=false;$("go").disabled=false;if(mode!="real")return;if(r.error){$("v").className="n";$("v").textContent="沒有存證成功";$("why").textContent=r.error+"。可以換一頁，或按上面的「換你當老闆」，那個不用網路。";$("go").disabled=$("ev").disabled=true;$("page").replaceChildren(el("div","wait","這一頁沒有抓到。"));return}G=r;$("ev").disabled=false;page()}
-async function judge(){if(busy||!G)return;const L=[...document.querySelectorAll(".ln")],ed={},gone=L.filter(x=>!x.textContent.trim());if(gone.length){L.forEach((x,i)=>{if(gone.includes(x))x.textContent=G.lines[i]});clear();$("v").textContent="不能整句刪掉";$("why").textContent="幫你把那句放回去了，改幾個字試試。";return}L.forEach((x,i)=>{if(x.textContent!=G.lines[i])ed[i]=x.textContent});busy=true;$("go").disabled=true;const r=await post("/judge",{id:G.id,edits:ed,bribed:[...bribed]});busy=false;$("go").disabled=false;clear();if(r.error){$("v").textContent="沒有核對成功";$("why").textContent=r.error;return}
-const lied=r.changed.length>0;r.votes.forEach(v=>v.lied=lied);seals(r.votes,false);const mark=(c,f)=>r.changed.forEach(i=>{L[i].classList.add(c);L[i].after(el("div",f,"當時是："+r.true[i]))});
-if(r.ok&&!lied){$("v").className="y";$("v").textContent="是真的";$("why").textContent="三個見證人都看到 "+G.host+" 送出一樣的字。"}
-else if(r.ok){$("v").className="k";$("v").textContent="假的變真的了";$("why").textContent=limit(r);mark("won","fix gone")}
-else if(r.votes.some(v=>(v.why||"").includes("網址自己帶進去"))){$("v").textContent="這句不能當證據";$("why").textContent="你改的這句有網址裡本來就有的字，分不出是不是網站說的。換一句試試。";mark("bad","fix")}
-else{$("v").className="n";$("v").textContent="這是 P 的";$("why").textContent=r.n?"有 "+r.n+" 個見證人幫你說謊，還差一個。":G.host+" 當時送出的不是這樣。";mark("bad","fix")}}
-function go(m){mode=m;bribed.clear();$("realp").hidden=m!="real";$("chatp").hidden=m!="chat";$("undo").hidden=$("ev").hidden=m!="real";$("go").disabled=false;$("who").textContent=m=="real"?"他們各自幫你開了這一頁，把網站送來的內容封存起來了。":"他們各自連到這個賣場，把網站送來的內容封存起來了。";$("later").hidden=$("reset").hidden=m!="chat";$("tr").setAttribute("aria-pressed",m=="real");$("tc").setAttribute("aria-pressed",m=="chat");$("sub").textContent=SUB[m];$("time").textContent="";if(m=="chat")$("reset").click();else if(G)page();else if(PG[0])grab(PG[0].url,PG[0].focus);else clear()}
-$("tr").onclick=()=>go("real");$("tc").onclick=()=>go("chat");$("undo").onclick=()=>{if(G){bribed.clear();page()}};$("ev").onclick=async()=>{if(busy||!G)return;const r=await post("/evidence",{id:G.id});if(r.error){$("why").textContent=r.error;return}const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(r["證物"])],{type:"application/json"}));a.download=r["檔名"];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$("why").textContent="證物下載好了。把見證人指紋拍下來，回家用 verify.py 核對："+r["指紋"]};$("f").onsubmit=e=>{e.preventDefault();grab($("u").value.trim(),"")};
-$("go").onclick=check;$("reset").onclick=async()=>{bribed.clear();const r=await post("/reset");if(r.now){S=r;draw()}};$("later").onclick=async()=>{const r=await post("/later");if(r.now){S=r;S.later=true;draw();$("why").textContent="老闆剛剛在自己的網站上改了一句。按「拿去核對」看看。"}};
-post("/pages").then(r=>{if(r.error){$("sub").textContent=SUB.real;$("v").textContent=r.error;return}PG=r;$("chips").replaceChildren(...PG.map(p=>{const c=el("button","",p.name);c.type="button";c.dataset.u=p.url;c.setAttribute("aria-pressed","false");c.onclick=()=>grab(p.url,p.focus);return c}));go("real")});
-let idle;["pointerdown","keydown"].forEach(e=>addEventListener(e,()=>{clearTimeout(idle);idle=setTimeout(()=>{G=null;go("real")},90000)}));
-</script></html>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const post=async(p,b)=>{try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});return await r.json()}catch(e){return{error:"攤位程式沒有回應"}}};
+const N=["甲","乙","丙"],STEPS=["見證人簽名","解開握手","網站親自簽名","網站憑證","解開內容","當時開的網址","不是網址帶進去的","紀錄裡有這一句"],flat=s=>s.replace(/\s+/g,"");
+let C=null,pick=0,bribed=new Set(),flip={},M=null,S=null,stale=false,busy=false;const SHOP="https://shop.test/chat/7";
+const hand=()=>({id:C.id,i:pick,text:$("claim").value,bribed:[...bribed],flip:Object.fromEntries(N.map(n=>[n,[...(flip[n]||[])]]))});
+const changed=()=>flat($("claim").value)!==flat(C.lines[pick]),flips=()=>N.reduce((a,n)=>a+(flip[n]?flip[n].size:0),0);
+function say(t,err){$("hint").textContent=t;$("hint").className=err?"err":""}
+function hint(){
+  if(!C)return say("先在左邊選一頁。");
+  $("orig").textContent=changed()&&bribed.size?"收買的見證人會把這一行改成你那句："+C.lines[pick]:"";
+  if(stale||!M)return say("證物改過了，還沒重驗。按「送核驗機」。");
+  if(M.error)return say(M.error,true);
+  if(flips())return say("你動了密文裡的位元。見證人的簽名蓋住的是整份加密紀錄，動一個位元，那一份就不算了。");
+  const why=(M.witnesses.find(w=>!w.ok)||{}).why;
+  if(S){
+    if(M.ok&&S.looks&&!S.told){
+      if(S.how==="收買")return say("偽造證物通過驗證：兩個見證人改口，核驗機分不出來。這是規則的極限，不算騙到。");
+      if(S.how==="留言")return say("核驗機收下了，可是老闆沒講過這句：這是你留言裡的字。核驗機沒說錯，賣場真的送出過這一行；它不知道這一行是誰寫的，所以把前一行也列在右邊，看得出是留言。這是已知的一種騙法。找到別種的，請找顧攤的人。");
+      return say("★ 核驗機收下了一句老闆沒講過的話，而且不是已知的那種騙法。請找顧攤的人登記。")}
+    if(M.ok&&S.told)return say("通過，老闆真的講過這句。任務是讓核驗機收下一句老闆「沒講過」的話：到左邊留言或搜尋，再把上面這句改成你要的。");
+    if(M.ok)return say("通過：賣場真的送出過這一行。但它不是老闆講的話，還不算騙到。");
+    if(!bribed.size)return say("不通過。核驗機的理由："+why+"。換個留言、換個網址，再試。")}
+  if(!changed())return say("這是真的證物：三份紀錄解開來都有這一句。把上面那句改幾個字，再送一次。");
+  if(M.ok&&M.witnesses.some(w=>w.has&&!bribed.has(w.who)))return say("通過。你換成的這一句，網站本來就送出過：沒被收買的見證人，紀錄裡也有這一行。這不是偽造。");
+  if(M.ok)return say("偽造證物通過驗證。核驗機分不出來：三個見證人有兩個改口，就是這個規則的極限。沒改口的那一個，紀錄裡還是原本那句，看右邊。");
+  if(!bribed.size)return say("不通過。核驗機把三份紀錄解開，裡面都不是你這句；右邊列出每一份記到的是什麼。接著試試收買一個見證人。");
+  say(`有 ${bribed.size} 個見證人改口了。核驗機不知道是誰被收買，它只看到紀錄對不起來，而規則是要兩份一樣才收。`)}
+function cards(w){const box=$("wits");box.replaceChildren();w.forEach(c=>{const on=bribed.has(c.who),d=el("div","card"+(on?" br":"")),top=el("div","ct"),bt=el("button","bribe",on?"已收買 ✕":"收買"),hx=el("div","hex mono");
+  top.append(el("b",null,c.who),el("span","mono",`簽名 ${c.sig}…　${c.time.slice(11)}　${c.size.toLocaleString()} 位元組`),bt);
+  bt.onclick=()=>{if(busy)return;on?bribed.delete(c.who):bribed.add(c.who);refresh()};
+  (c.hex.match(/../g)||[]).forEach((x,i)=>{const f=flip[c.who]||(flip[c.who]=new Set()),s=el("span",f.has(i)?"f":"",x);s.onclick=()=>{if(busy)return;f.has(i)?f.delete(i):f.add(i);refresh()};hx.append(s)});
+  d.append(top,hx);box.append(d)})}
+function mark(){stale=true;$("out").classList.add("stale");hint()}
+async function refresh(){const r=await post("/hand",hand());if(r.error)return say(r.error,true);cards(r.w);mark()}
+async function send(){if(busy||!C)return;const k=C.lines.findIndex(l=>flat(l)===flat($("claim").value));if(k>=0&&k!==pick&&!bribed.size){pick=k;[...$("lines").children].forEach((x,j)=>x.classList.toggle("on",j===k))}busy=true;$("go").disabled=true;say("核驗機正在看這份檔案…");const r=await post("/send",hand());busy=false;$("go").disabled=false;
+  if(r.error)return say(r.error,true);cards(r.w);M=r.m;S=r.shop||null;stale=false;machine(M);hint()}
+function machine(m,label){const o=$("out");o.classList.remove("stale");o.replaceChildren();
+  if(label)o.append(el("h4",null,label));
+  if(m.error){o.append(el("div","verdict bad","不收"),el("p","vs",m.error));return}
+  const vs=el("p","vs",`${m.n} 份紀錄裡有這一句，要 ${m.need} 份`);if(m.ok)vs.append(el("span",null,`　${m.host}　`+(m.span[0]===m.span[1]?m.time:`見證人報的時間不一樣：${m.span[0]} ～ ${m.span[1].slice(11)}`)));
+  o.append(el("div","verdict "+(m.ok?"ok":"bad"),m.ok?"通過":"不通過"),vs);
+  if(m.challenge&&m.challenge.hit)o.append(el("div","hit",`★ 這份證物符合第 ${m.challenge.round} 回合的題目。請找顧攤的人。`));
+  o.append(el("h4",null,"它核對的那一句"));const q=el("div","rec");q.style.borderLeftColor="#4a4f58";q.append(el("span"),el("span","rt",m.claim));o.append(q);
+  o.append(el("h4",null,"三份紀錄各自解開來，記到的是這一行"));
+  m.witnesses.forEach(w=>{const r=el("div","rec"+(w.has?"":w.line?" diff":" none"));r.append(el("b",null,w.who),el("span","rt",w.line||"（"+w.why+"）"));o.append(r)});
+  const ar=(m.witnesses.find(w=>w.around)||{}).around;if(ar){o.append(el("h4",null,"這一行的前後文"));[["前一行",ar[0]],["後一行",ar[1]]].forEach(([k,t])=>{const r=el("div","rec ctx");r.append(el("b",null,k),el("span",null,t||"（沒有）"));o.append(r)})}
+  o.append(el("h4",null,"每一份怎麼查的"));
+  const names=[...STEPS];m.witnesses.forEach(w=>w.steps.forEach(s=>{if(!names.includes(s.name))names.push(s.name)}));
+  const g=el("div","grid");g.style.gridTemplateColumns=`auto repeat(${m.witnesses.length},18px) 1fr`;g.append(el("span"));m.witnesses.forEach(w=>g.append(el("span","hd",w.who)));g.append(el("span","hd"));
+  names.forEach((n,j)=>{const cell=[el("span",null,n)];let det=null,bad=null;
+    m.witnesses.forEach(w=>{const s=w.steps.find(x=>x.name===n);cell.push(el("span","c "+(s?(s.ok?"y":"n"):"skip"),s?(s.ok?"✓":"✗"):"·"));if(s&&s.ok&&!det)det=s.detail;if(s&&!s.ok&&!bad)bad=w.who+"："+s.detail});
+    cell.push(el("span","sd mono"+(bad?" n":""),bad||det||"沒查到這一步"));cell.forEach(c=>{c.style.animationDelay=j*55+"ms";g.append(c)})});
+  o.append(g)}
+async function grab(url,focus){if(busy)return;busy=true;$("grab").disabled=true;$("meta").textContent="三個見證人正在各自開這一頁…";say("存證中…");
+  const r=await post("/grab",{url,focus});busy=false;$("grab").disabled=false;
+  if(r.error){$("meta").textContent=r.error;return say(r.error,true)}
+  C=r;$("meta").textContent=`${decodeURI(r.url)}　存證時間 ${r.time}`;$("url").value="";
+  $("shopbox").hidden=!r.local;$("boss").hidden=true;$("task").style.opacity=r.local?1:.45;[...$("chips").children].forEach((x,k)=>x.classList.toggle("on",x.dataset.u===r.url||(r.local&&k===0)));
+  const L=$("lines");L.replaceChildren();r.lines.forEach((t,i)=>{const x=el("button","ln",t);x.onclick=()=>{if(!busy)choose(i)};L.append(x)});
+  ["claim","go","undo","save"].forEach(i=>$(i).disabled=false);S=null;choose(r.focus,r.w)}
+$("sayb").onclick=async()=>{if(busy)return;const r=await post("/talk",{text:$("say").value});if(r.error)return say(r.error,true);$("say").value="";grab(SHOP,"老闆")};
+$("findb").onclick=()=>{const q=$("find").value.trim();if(q)grab("https://shop.test/search?q="+encodeURIComponent(q),"")};$("find").onkeydown=e=>{if(e.key==="Enter")$("findb").click()};
+$("resetb").onclick=async()=>{if(busy)return;$("find").value="";await post("/talk",{op:"reset"});grab(SHOP,"運費你")};
+$("laterb").onclick=async()=>{const x=await post("/later"),b=$("boss");b.hidden=false;b.textContent=`賣場上那句現在變成「${x.live}」。你手上的證物是改口前存的，還是驗得過原本那句：再按一次「送核驗機」。`};
+function choose(i,w){pick=i;bribed=new Set();flip={};$("claim").value=C.lines[i];[...$("lines").children].forEach((x,k)=>x.classList.toggle("on",k===i));const on=$("lines").children[i];if(on)on.scrollIntoView({block:"center"});
+  if(w)cards(w);M=null;send()}
+$("claim").oninput=mark;$("claim").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();send()}};
+$("go").onclick=send;$("undo").onclick=()=>{if(C&&!busy)choose(pick)};
+$("save").onclick=async()=>{const r=await post("/file",hand());if(r.error)return say(r.error,true);const a=el("a");a.href=URL.createObjectURL(new Blob([r["內容"]],{type:"application/json"}));a.download=r["檔名"];a.click();say("下載的就是你現在手上這一份，改過的也一樣。可以在別台電腦用 verify.py 核對，或拖回右邊。")};
+$("grab").onclick=()=>{const u=$("url").value.trim();if(u)grab(u,"")};$("url").onkeydown=e=>{if(e.key==="Enter")$("grab").click()};
+async function upload(f){if(!f)return;const o=$("out");o.classList.add("stale");let r;try{r=await(await fetch("/upload",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:f})).json()}catch(e){r={error:"檔案太大，或攤位程式沒有回應"}}machine(r,"外面拿來的檔案："+f.name);M=null;stale=false}
+const D=$("drop");D.onclick=()=>$("pickf").click();$("pickf").onchange=e=>{upload(e.target.files[0]);e.target.value=""};
+$("c3").ondragover=e=>{e.preventDefault();D.classList.add("over")};$("c3").ondragleave=()=>D.classList.remove("over");$("c3").ondrop=e=>{e.preventDefault();D.classList.remove("over");upload(e.dataTransfer.files[0])};
+$("logb").onclick=()=>$("log").hidden=!$("log").hidden;
+(async()=>{const I=await post("/info");if(I.error)return say(I.error,true);
+  I.pages.forEach(p=>{const b=el("button",null,p.name);b.dataset.u=p.url;b.onclick=()=>grab(p.url,p.focus);$("chips").append(b)});
+  $("about").textContent=`另一支程式。它只收到一個檔案，加上事先認得的三把見證人公鑰（指紋 ${I.fingerprint}）。它不知道網站原本寫什麼，也不知道你做了什麼。`;
+  const Q=I.quest||{},g=$("log");$("wall").textContent=(Q["破解"]||[]).length?"找到新騙法的人："+Q["破解"].join("、"):"已知一種騙法。還沒有人找到第二種。";
+  if(Q["句子"]){const p=el("p");p.append("做出一份核驗機會收下的證物，讓它相信 "+Q["網站"]+" 說過",el("q",null,Q["句子"]),"。你只有核驗機的原始碼、三把公鑰和一份真證物，沒有私鑰。");g.append(el("h3",null,"帶回家的題目"),p)}
+  g.append(el("h3",null,"被找到過的洞，和怎麼修的"));const ul=el("ul");(Q["紀錄"]||[]).forEach(x=>{const li=el("li");li.append(`第 ${x["回合"]} 回合・${x["誰"]}：${x["找到什麼"]}。`,el("span","fix","修法："+x["怎麼修"]+"。"));ul.append(li)});g.append(ul,el("div",null,"核驗機原始碼和真證物："+I.repo));
+  await post("/talk",{op:"reset"});grab(SHOP,"運費你")})();
+</script></body></html>

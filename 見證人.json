@@ -1,0 +1,9 @@
+{
+ "說明": "三個見證人的公鑰（Ed25519，十六進位）。核驗機只認這三把。測試憑證只用在攤位自己架的假賣場 shop.test。",
+ "公鑰": {
+  "甲": "87b68aabdcc6974dddd8bd7b085de5b1b17f393a53ae0ec306b5598aaa184c5c",
+  "乙": "c08cdf2d67b1888ea602bced208c8d4222ba09f6b9f2173aa8a2df01c6c16ca5",
+  "丙": "aa721cb42009de37548f303aa62b8a978ce94717e059638f9d25232a11e1a137"
+ },
+ "測試憑證": "-----BEGIN CERTIFICATE-----\nMIIBTzCB9aADAgECAhRZFCOVQ2PEWFwWaA3IJgYonQ2wTDAKBggqhkjOPQQDAjAd\nMRswGQYDVQQDDBLlsZXloLTmuKzoqabmhpHorYkwHhcNMjYxMjI1MDAxMzU2WhcN\nMjkwMzA1MDAxMzU2WjAdMRswGQYDVQQDDBLlsZXloLTmuKzoqabmhpHorYkwWTAT\nBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQvkOqtqqvV7VhHcKwzFG75Ecr7pnn/Q2Tv\ntDOtzbwYP1cqIMmeezsli+XLSFMlVq35yV1az57tIcyYA+lLwTxmoxMwETAPBgNV\nHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQDdiPE3dYxwANj0cBPBJhHf\nGC1I3mEzBLceAooJwxDBJQIhAM1KIB92O4+sxPfXwN9+R8gQgrT+o0u2VGfEJ8n1\nXXjw\n-----END CERTIFICATE-----\n"
+}
