@@ -89,7 +89,7 @@ def web(path,body,ty="application/json"):
     c=http.client.HTTPConnection("127.0.0.1",8044,timeout=60); c.request("POST",path,body,{"Content-Type":ty}); r=c.getresponse(); return r.status,r.read()
 st,b=web("/upload",json.dumps(fake,ensure_ascii=False).encode(),"application/octet-stream"); r=json.loads(b); ck("把檔案丟給核驗機（上傳）",st==200 and r["ok"] and r["n"]==2,tell(r))
 st,b=web("/upload",b"hello","application/octet-stream"); ck("上傳亂七八糟的檔案",json.loads(b).get("error"),json.loads(b).get("error"))
-st,b=web("/upload",b"{}"); ck("上傳但格式標錯",st==404,"不收")
+ck("上傳但格式標錯",all(web("/upload",b"{}")[0]==404 for _ in range(300)),"連續 300 次都是不收，沒有斷線")
 st,b=web("/send",('{"id":"'+g["id"]+'","i":'+str(i)+',"text":"半個表情 \\ud83d","bribed":[]}').encode()); r=json.loads(b); ck("被切成半個的表情符號不會出錯",r.get("m") and not r["m"]["ok"],tell(r["m"]))
 st,b=web("/info",b"{}"); I=json.loads(b); ck("公開的資訊裡沒有私鑰",st==200 and "PRIVATE" not in b.decode() and len(I["pub"])==3 and not any(open(app.SF,encoding="utf8").read().count(v) for v in I["pub"].values()),"指紋 "+I["fingerprint"])
 srv.shutdown()

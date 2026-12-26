@@ -1,170 +1,213 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>截圖是你 P 的</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#f2efe8;--card:#fbfaf6;--ink:#1d1c1a;--dim:#77726a;--line:#d8d3c7;--red:#b8321f;--green:#1c7a4a;--amber:#9a6200;--m:#14161a;--m2:#1d2026;--mt:#e7e4dc;--md:#8b9099;--mg:#62d08e;--mr:#ff7663;--ma:#f0b94b}
-*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+:root{--ink:#111315;--red:#d4141c;--bg:#e6e9ec;--soft:#59626a;--m:#14161a;--m2:#1f232a;--mt:#eceae4;--md:#98a0a9;--mg:#62d08e;--mr:#ff7f6e;--ma:#f0b94b}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:22px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+/* 一種結果一種底色，遠遠看就分得出來 */
+body.real{--bg:#c5e8d2}body.fake{--bg:#fff}body.fool{--bg:#ffd21a;--soft:#4d4300}body.bought{--bg:#23272e;--ink:#fff;--soft:#a9b1ba}body.no{--bg:#d3d8dd}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:left}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #1f6feb;outline-offset:3px}
 .mono{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace}
-button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px}
-button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
-header{padding:10px 18px 8px;display:flex;align-items:center;gap:16px}#why{flex:1;font-size:15px;line-height:1.45}
-#task{margin:0 18px 10px;padding:8px 14px;background:var(--ink);color:var(--bg);border-radius:8px;font-size:15px;display:flex;gap:14px;align-items:baseline}#task b{font-size:14px;letter-spacing:.1em;color:#f0b94b;white-space:nowrap}#task span{flex:1}#task small{color:#b9b4a8;white-space:nowrap}
-h1{font-size:21px;margin:0;white-space:nowrap}
-#log q{color:var(--red);quotes:"「" "」"}
-#log{position:absolute;right:18px;top:54px;width:560px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:14px 16px;z-index:5;box-shadow:0 12px 40px #0003;font-size:14px}
-#log h3{margin:0 0 6px;font-size:15px}#log li{margin:4px 0}#log .fix{color:var(--green)}
-main{flex:1;min-height:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.05fr 1.25fr}
-section{min-height:0;display:flex;flex-direction:column;padding:12px 16px 14px;border-right:1px solid var(--line);overflow:auto}section>*{flex-shrink:0}
-h2{font-size:14px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;letter-spacing:.06em;white-space:nowrap}
-h2 i{font-style:normal;font-size:12.5px;border:1px solid currentColor;border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center}
-h2 small{font-weight:400;color:var(--dim);letter-spacing:0;white-space:normal}
-#chips{display:flex;flex-wrap:wrap;gap:6px}#chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#urlrow{display:flex;gap:6px;margin:8px 0}#url{flex:1;min-width:0;font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
-#meta{font-size:13px;color:var(--dim);min-height:18px;word-break:break-all}
-#boss{font-size:13.5px;background:#fff6d8;border:1px solid #e4d08a;border-radius:6px;padding:6px 9px;margin-top:6px}
-#shopbox{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;margin-top:8px;display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:end}#shopbox textarea,#shopbox input{font:inherit;width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;resize:none}#shopbox .row{grid-column:1/3;display:flex;gap:8px;font-size:13px}#shopbox .row button{font-size:13px;padding:2px 8px}
-details{margin-top:10px}summary{cursor:pointer;font-size:13.5px;color:var(--dim);margin-bottom:6px}details #acts2{display:flex;gap:8px;margin:2px 0 4px}
-#lines{flex:1 1 0;min-height:160px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
-.ln{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #ebe7dc;border-radius:0;background:none;padding:5px 10px;font-size:14px}
-.ln:hover{background:#efeadd}.ln.on{background:var(--ink);color:var(--bg)}
-label.cap{font-size:13px;color:var(--dim);margin:2px 0 3px;display:block}
-#claim{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:#fff;resize:none}
-#orig{font-size:13px;color:var(--dim);min-height:18px;margin:3px 0 8px}
-.card{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:7px 10px;margin-bottom:7px}
-.card.br{border-color:var(--red);background:#fbeeea}
-.ct{display:flex;align-items:center;gap:8px}.ct b{font-size:15px}.ct span{flex:1;font-size:12.5px;color:var(--dim)}
-.bribe{white-space:nowrap}.card.br .bribe{background:var(--red);color:#fff;border-color:var(--red)}
-.hex{font-size:13px;margin-top:5px;display:flex;flex-wrap:wrap;gap:2px;color:#4b4741}
-.hex span{padding:0 2px;border-radius:3px;cursor:pointer}.hex span:hover{background:#e4dfd2}.hex span.f{background:var(--red);color:#fff}
-#acts{display:flex;gap:8px;margin:8px 0 8px}#go{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:7px 16px;font-size:15px;flex:1}
-#hint{font-size:14.5px;border-left:3px solid var(--ink);padding:2px 0 2px 10px;min-height:42px}#hint.err{border-color:var(--red);color:var(--red)}
-#honest{margin-top:auto;padding-top:14px;font-size:13px;color:var(--dim);line-height:1.5}
-#c3{background:var(--m);color:var(--mt);border-right:0}#c3 h2 small{color:var(--md)}
-#about{font-size:13px;color:var(--md);line-height:1.5;margin-bottom:8px}
-#out{flex:1}#out.stale{opacity:.35}
-.verdict{font-size:38px;font-weight:700;line-height:1.1;letter-spacing:.04em}.verdict.ok{color:var(--mg)}.verdict.bad{color:var(--mr)}
-.vs{margin:2px 0 8px;font-size:14px;color:var(--mt)}.vs span{color:var(--md)}
-.hit{background:var(--ma);color:#000;border-radius:6px;padding:6px 10px;margin:6px 0;font-weight:700}
-h4{margin:10px 0 4px;font-size:13px;font-weight:400;color:var(--md);letter-spacing:.08em}
-.rec{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:4px 8px;background:var(--m2);border-radius:5px;margin-bottom:3px;font-size:14.5px;border-left:3px solid var(--mg)}
-.rec.ctx{border-left-color:#4a4f58;font-size:13.5px;color:var(--md)}.rec.ctx b{font-weight:400;white-space:nowrap}.rec.ctx{grid-template-columns:44px 1fr}.rec.diff{border-left-color:var(--ma)}.rec.diff .rt{color:var(--ma)}.rec.none{border-left-color:var(--mr)}.rec.none .rt{color:var(--mr)}
-.grid{display:grid;column-gap:8px;row-gap:3px;font-size:13px;align-items:baseline}
-.grid>*{animation:in .25s both}.grid .hd{color:var(--md);text-align:center}.grid .c{text-align:center;font-weight:700}
-.grid .y{color:var(--mg)}.grid .n{color:var(--mr)}.grid .skip{color:#4a4f58}.grid .sd{color:var(--md);font-size:12.5px;word-break:break-all;line-height:1.35}.grid .sd.n{color:var(--mr)}
-@keyframes in{from{opacity:0;transform:translateY(3px)}}
-#drop{margin-top:10px;border:1px dashed #4a4f58;border-radius:6px;padding:8px 10px;font-size:13px;color:var(--md);text-align:center;cursor:pointer}#drop.over{border-color:var(--mg);color:var(--mg)}
-@media(max-width:900px){main{grid-template-columns:1fr}section{border-right:0;border-bottom:1px solid var(--line)}body{height:auto}}
-/* 大螢幕、展場共用電視：整頁等比放大 */
-@media(min-width:1700px){body{zoom:1.3}}@media(min-width:2300px){body{zoom:1.7}}@media(min-width:3400px){body{zoom:2.5}}
-</style></head><body>
-<header><h1>截圖是你 P 的</h1><div id="why">聊天截圖按 F12 就能改，真的截圖也能被一句「你 P 的」賴掉。這裡不看截圖：三個見證人各自封存網站當時送出的加密資料，核驗機只認那個。</div><button id="logb">帶回家的題目・被找到過的洞</button></header>
-<div id="task"><b>任務</b><span>讓右邊的核驗機收下一句<u>老闆沒講過的話</u>。你可以在賣場留言、搜尋，選要存證哪個網址，再決定要主張哪一句。</span><small id="wall"></small></div>
-<div id="log" hidden></div>
-<main>
-<section id="c1"><h2><i>1</i>網站<small>三個見證人各自幫你開這一頁，封存它送來的加密資料</small></h2>
- <div id="chips"></div>
- <div id="urlrow"><input id="url" placeholder="或貼一個 https 網址" spellcheck="false"><button id="grab">存證</button></div>
- <div id="shopbox" hidden>
-  <textarea id="say" rows="2" placeholder="在賣場留言（可以換行）" spellcheck="false"></textarea><button id="sayb">留言並存證</button>
-  <input id="find" placeholder="在賣場搜尋" spellcheck="false"><button id="findb">搜尋並存證</button>
-  <div class="row"><button id="resetb">賣場恢復原狀</button><button id="laterb">讓老闆事後改口（十秒例子）</button></div></div>
- <div id="meta"></div><div id="boss" hidden></div>
- <div id="lines"></div></section>
-<section id="c2"><h2><i>2</i>你手上的證物<small>你要拿它主張什麼，隨你寫</small></h2>
- <label class="cap" for="claim">這份證物主張：網站送出過這一句</label>
- <textarea id="claim" rows="2" spellcheck="false" disabled></textarea>
- <div id="orig"></div>
- <div id="acts"><button id="go" disabled>送核驗機 →</button></div>
- <div id="hint">賣場正在存證…</div>
- <details id="adv"><summary>進階：三份加密紀錄（動一個位元、收買見證人、下載證物檔）</summary>
-  <label class="cap">下面是每一份密文的開頭；點一格就動一個位元</label>
-  <div id="wits"></div>
-  <div id="acts2"><button id="undo" disabled>復原</button><button id="save" disabled>下載這份證物</button></div></details>
- <div id="honest">老實說：三個見證人現在都跑在這台筆電上，「收買」是攤位程式拿那個見證人的私鑰，照你改的樣子重做一份紀錄。真的要用，得是三個互不相識的人各自架。核驗機是另一支程式，它拿到的只有檔案。</div></section>
-<section id="c3"><h2><i>3</i>核驗機<small class="mono">verify.py</small></h2>
- <div id="about"></div>
+#stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0}
+#L{position:absolute;left:56px;top:52px;width:372px;height:796px;display:flex;flex-direction:column}
+h1{font-size:74px;line-height:1.12;font-weight:900;letter-spacing:-.01em}
+#task{white-space:pre-line;margin-top:34px;font-size:29px;line-height:1.45;font-weight:500}#wall{margin-top:16px;font-size:20px;color:var(--soft)}
+#foot{margin-top:auto;font-size:17px;line-height:1.55;color:var(--soft)}#foot button{display:block;color:var(--ink);text-decoration:underline;text-underline-offset:5px;font-size:21px;margin-bottom:11px}
+#shot{position:absolute;left:478px;top:36px;width:500px;height:828px;background:#f4f6f8;color:#111315;border-radius:26px;overflow:hidden;box-shadow:0 2px 0 #0002,0 22px 50px #0003;display:flex;flex-direction:column}
+#bar{background:#fff;padding:12px 22px;border-bottom:1px solid #dde2e6}#bar .t{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:600}
+#bat{width:26px;height:13px;border:2px solid #111315;border-radius:4px;padding:1px}#bat::before{content:"";display:block;width:78%;height:100%;background:#111315;border-radius:1px}
+#addr{margin-top:8px;background:#edf0f3;border-radius:18px;padding:5px 16px;font-size:18px;color:#48515a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#head{padding:11px 20px 7px;display:flex;align-items:center;gap:14px}button#nm:not(:disabled){text-decoration:underline;text-underline-offset:5px}#nm:disabled{opacity:1}#nm{font-size:22px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#find{width:190px;font-size:17px;border:1px solid #cfd6dc;background:#fff;border-radius:16px;padding:3px 14px}
+#msgs{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:6px 20px 16px;display:flex;flex-direction:column;gap:12px}#msgs>*{flex:none}
+.m{display:flex;align-items:flex-end;gap:10px}.m.me{justify-content:flex-end}
+.m i{font-style:normal;font-size:17px;font-weight:700;width:50px;height:50px;border-radius:50%;background:#2f3a44;color:#fff;display:grid;place-items:center;flex:none}
+.b{background:#fff;border-radius:20px 20px 20px 5px;padding:9px 19px;font-size:32px;line-height:1.4;box-shadow:0 1px 1px #0001;min-width:60px;max-width:392px;word-break:break-word;cursor:text;outline:none}
+.me .b{background:#1f6feb;color:#fff;border-radius:20px 20px 5px 20px;font-size:32px}
+.dv{align-self:center;font-size:18px;color:#69737c}
+.first .b.pick,.sel .b.pick{outline:3px dashed #111315;outline-offset:5px}
+.fake .b.pick,.fake .ln.pick{background:#ffe4e4;color:#111315;outline:3px solid var(--red)}.fool .b.pick,.fool .ln.pick{outline:4px solid #111315;outline-offset:4px}.real .b.pick,.real .ln.pick{outline:4px solid #0d7a45;outline-offset:3px}
+/* 真的網站：不是聊天，照網頁的順序一行一行列 */
+#shot.web{background:#fff}#shot.web #msgs{gap:0;padding:2px 14px 14px}
+.ln{font-size:23px;line-height:1.45;padding:7px 10px;border-radius:8px;word-break:break-word;cursor:text;outline:none}.ln.pick{background:#fff3c4;font-size:27px;font-weight:600;margin:6px 0}
+#wait{margin:auto;text-align:center;color:#59626a;font-size:23px}
+#say{flex:1;resize:none;height:44px;background:#fff;border:1px solid #cfd6dc;border-radius:22px;padding:7px 18px;font-size:19px;line-height:1.45;scrollbar-width:none}#say:focus,#say.up{height:102px}
+#in{padding:10px 16px 16px;display:flex;gap:10px;align-items:flex-end}#sayb{font-size:19px;padding:7px 18px 8px;border-radius:22px;background:#2f3a44;color:#fff;font-weight:600}
+#R{position:absolute;left:1048px;top:52px;width:500px;height:796px;display:flex;flex-direction:column}
+#side{flex:1;min-height:0;display:flex;flex-direction:column;align-items:flex-start}
+.ask{font-size:50px;line-height:1.35;font-weight:900;white-space:pre-line}.big{font-size:114px;line-height:1.08;font-weight:900;letter-spacing:-.02em;white-space:pre-line}.fake .big{color:var(--red);white-space:nowrap}
+.sub{font-size:26px;line-height:1.5;margin-top:18px;font-weight:500;white-space:pre-line}.sub.s{font-size:21px;color:var(--soft);margin-top:12px}.sub.h{font-weight:800}
+.pen{font-family:"DFKai-SB","標楷體",serif;color:var(--red);line-height:1.25;margin-top:24px;word-break:break-word;overflow:hidden}
+.wit{display:flex;gap:10px;margin-top:18px;align-items:center;font-size:21px}.wit b{width:42px;height:42px;border-radius:8px;border:2px solid currentColor;display:grid;place-items:center;font-size:21px}.wit b.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#how{font-size:20px;color:var(--soft);text-decoration:underline;text-underline-offset:5px;margin:0 0 18px;align-self:flex-start}
+#go{background:var(--ink);color:var(--bg);border-radius:16px;font-weight:800;text-align:center;font-size:30px;padding:17px 0 19px;letter-spacing:.04em;width:100%}.idle #go{font-size:54px;padding:24px 0 28px;letter-spacing:.12em;text-indent:.12em}
+#pen{position:absolute;inset:0;pointer-events:none}#pen path{stroke:var(--red);stroke-dasharray:1}
+.tag{position:absolute;font-size:21px;font-weight:700;background:#111315;color:#fff;border-radius:9px;padding:6px 14px;white-space:nowrap;pointer-events:none}
+.ani #pen path{animation:dr .38s ease-out both}.ani #pen .p2{animation-delay:.3s}.ani #pen .p3{animation-delay:.52s;animation-duration:.15s}.ani #pen .p4{animation-delay:.95s}.ani .pen{animation:wr .45s .6s ease-out both}.ani .big{animation:up .22s ease-out both}
+@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes wr{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes up{from{transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#toast{position:absolute;left:478px;width:500px;bottom:112px;background:#111315;color:#fff;border-radius:12px;padding:12px 18px;font-size:20px;line-height:1.45}
+/* 抽屜：查了什麼、進階玩法、換網站、題目 */
+#shade{position:absolute;inset:-2000px;background:#0007}
+.sheet{position:absolute;top:calc(var(--oy)*-1);height:calc(900px + var(--oy)*2);overflow:auto;padding:26px 34px 20px;font-size:19px}.sheet h2{font-size:28px;margin-bottom:6px}.x{position:absolute;right:26px;top:22px;font-size:26px;width:46px;height:46px;text-align:center;border-radius:50%}
+#site,#log{left:calc(var(--ox)*-1);width:640px;background:#fff;color:#111315}#site p,#log p{margin:8px 0 14px}#pages button{display:block;width:100%;font-size:26px;font-weight:700;padding:15px 18px;border:2px solid #111315;border-radius:12px;margin-bottom:12px}#pages button small{display:block;font-size:17px;font-weight:400;color:#59626a}
+#urlrow{display:flex;gap:10px;margin-top:22px}#url{flex:1;min-width:0;padding:10px 14px;border:2px solid #b9c1c8;border-radius:10px}#grab,.dk{padding:10px 20px;border-radius:10px;background:#111315;color:#fff;font-weight:700}
+#log h3{font-size:21px;margin:20px 0 6px}#log li{margin:8px 0}#log q{color:var(--red);quotes:"「" "」"}#log .fix{color:#0d6b3c}
+#mach{right:calc(var(--ox)*-1);width:1240px;background:var(--m);color:var(--mt);display:grid;grid-template-columns:1.15fr 1fr;gap:0 40px;align-content:start}#mach h2 small{font-size:17px;font-weight:400;color:var(--md);margin-left:10px}#mach h2{grid-column:1/3}#about{grid-column:1/3;color:var(--md);font-size:17px;padding-right:60px;margin-bottom:10px}
+#out.stale{opacity:.4}.verdict{font-size:46px;font-weight:800;line-height:1.2}.verdict.ok{color:var(--mg)}.verdict.bad{color:var(--mr)}.vs{font-size:18px;color:var(--md)}
+.hit{background:var(--ma);color:#000;border-radius:8px;padding:10px 16px;margin-top:14px;font-weight:700;font-size:21px}
+h4{margin:14px 0 6px;font-size:16px;font-weight:400;color:var(--md)}
+.rec{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:5px 12px;background:var(--m2);border-radius:6px;margin-bottom:4px;font-size:18px;word-break:break-word}.rec .rt{color:var(--mg)}.rec.diff .rt{color:var(--ma)}.rec.none .rt{color:var(--mr)}.rec.ctx{grid-template-columns:60px 1fr;color:var(--md)}.rec.ctx b{font-weight:400}
+.grid{display:grid;column-gap:10px;row-gap:4px;font-size:17px;align-items:baseline}.grid .c,.grid .hd{text-align:center;font-weight:700}.grid .hd{color:var(--md)}.grid .y{color:var(--mg)}.grid .n{color:var(--mr)}.grid .skip{color:#4a4f58}.grid .sd{color:var(--md);font-size:14.5px;word-break:break-all;line-height:1.35}.grid .sd.n{color:var(--mr)}
+#claim{width:100%;font-size:21px;padding:9px 13px;border:2px solid #59626a;border-radius:8px;background:#fff;color:#111315;resize:none}
+.card{background:var(--m2);border-radius:8px;padding:6px 13px 7px;margin-bottom:7px}.card.br{background:#5a1d1a}.ct{display:flex;align-items:center;gap:10px}.ct span{flex:1;font-size:14.5px;color:var(--md)}.card.br .ct span{color:#f3c9c3}
+.bt{border:1.5px solid #6d7680;border-radius:8px;padding:5px 14px;font-size:17px}.bt:hover{border-color:#fff}.card.br .bribe{background:#fff;color:#8c1a14;border-color:#fff}
+.hex{font-size:14.5px;margin-top:3px;display:flex;flex-wrap:wrap;gap:2px;color:#c3c8ce}.hex button{padding:1px 3px;border-radius:3px}.hex button:hover{background:#3d444d}.hex button.f{background:var(--mr);color:#000}
+.acts{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}#re{background:var(--mt);color:#111315;border-radius:10px;font-weight:800;font-size:22px;padding:11px 0;text-align:center;width:100%;margin-top:12px}
+#boss{background:#3a3213;color:#ffe9a8;border-radius:8px;padding:9px 13px;margin-top:10px;font-size:17px}#honest{font-size:16px;color:var(--md);margin-top:10px;line-height:1.45}
+#drop{margin-top:10px;border:2px dashed #59626a;border-radius:8px;padding:11px;font-size:17px;color:var(--md);text-align:center;width:100%}#drop.over{border-color:var(--mg);color:var(--mg)}
+</style></head><body class="idle first"><div id="stage">
+<div id="L"><h1>截圖<br>是你<br>P 的</h1><div id="task"></div><div id="wall"></div>
+ <div id="foot"><button id="againb">從頭再來</button><button id="siteb">換一個真的網站</button><button id="logb">帶回家的題目</button>三個見證人現在都跑在這台筆電上。真的要用，得由互不相識的人各自架。</div></div>
+<div id="shot"><div id="bar"><div class="t"><span id="clock"></span><span id="bat"></span></div><div id="addr"></div></div>
+ <div id="head"><button id="nm" disabled></button><input id="find" placeholder="搜尋對話" aria-label="在賣場搜尋" spellcheck="false"></div><div id="msgs"></div>
+ <div id="in"><textarea id="say" placeholder="在賣場留言（真的會送出去，可以換行）" aria-label="在賣場留言" spellcheck="false"></textarea><button id="sayb">送出</button></div></div>
+<div id="R"><div id="side" aria-live="polite"></div><button id="how" hidden>它怎麼查的：8 項檢查</button><button id="go" disabled>對質</button></div>
+<svg id="pen" width="1600" height="900" fill="none" stroke-linecap="round" stroke-linejoin="round"></svg><div id="tag" class="tag" hidden></div><div id="toast" role="alert" hidden></div>
+<div id="shade" hidden></div>
+<div id="site" class="sheet" hidden><button class="x" aria-label="關閉">✕</button><h2>換一個真的網站</h2><p>三個見證人會各自去開這一頁，現在就開。</p><div id="pages"></div><div id="urlrow"><input id="url" placeholder="或貼一個 https 網址" aria-label="網址" spellcheck="false"><button id="grab">存證</button></div></div>
+<div id="log" class="sheet" hidden><button class="x" aria-label="關閉">✕</button><div id="logc"></div></div>
+<div id="mach" class="sheet" hidden><button class="x" aria-label="關閉">✕</button><h2>核驗機<small class="mono">verify.py</small></h2><div id="about"></div>
  <div id="out"></div>
- <div id="drop">把任何一份證物檔拖進來核驗（別人做的、你自己改過的都可以）<input id="pickf" type="file" accept=".json,application/json" hidden></div></section>
-</main>
+ <div><h4>這份證物主張：網站送出過這一行（整行都可以改）</h4><textarea id="claim" rows="2" spellcheck="false" aria-label="主張的那一行"></textarea>
+  <h4>三份加密紀錄。收買見證人，或點一格動一個位元</h4><div id="wits"></div>
+  <button id="re">再核驗一次</button>
+  <div class="acts"><button class="bt" id="undo">全部復原</button><button class="bt" id="save">下載這份證物</button><button class="bt" id="laterb">讓老闆事後改口</button></div><div id="boss" hidden></div>
+  <button id="drop">把任何一份證物檔拖進來核驗（別人做的、你自己改過的都可以）</button><input id="pickf" type="file" accept=".json,application/json" hidden>
+  <div id="honest">老實說：「收買」是攤位程式拿那個見證人的私鑰，照你改的樣子重做一份紀錄。核驗機是另一支程式，它拿到的只有檔案。</div></div></div>
+</div>
 <script>
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const post=async(p,b)=>{try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});return await r.json()}catch(e){return{error:"攤位程式沒有回應"}}};
-const N=["甲","乙","丙"],STEPS=["見證人簽名","解開握手","網站親自簽名","網站憑證","解開內容","當時開的網址","不是網址帶進去的","紀錄裡有這一句"],flat=s=>s.replace(/\s+/g,"");
-let C=null,pick=0,bribed=new Set(),flip={},M=null,S=null,stale=false,busy=false;const SHOP="https://shop.test/chat/7";
-const hand=()=>({id:C.id,i:pick,text:$("claim").value,bribed:[...bribed],flip:Object.fromEntries(N.map(n=>[n,[...(flip[n]||[])]]))});
-const changed=()=>flat($("claim").value)!==flat(C.lines[pick]),flips=()=>N.reduce((a,n)=>a+(flip[n]?flip[n].size:0),0);
-function say(t,err){$("hint").textContent=t;$("hint").className=err?"err":""}
-function hint(){
-  if(!C)return say("先在左邊選一頁。");
-  $("orig").textContent=changed()&&bribed.size?"收買的見證人會把這一行改成你那句："+C.lines[pick]:"";
-  if(stale||!M)return say("證物改過了，還沒重驗。按「送核驗機」。");
-  if(M.error)return say(M.error,true);
-  if(flips())return say("你動了密文裡的位元。見證人的簽名蓋住的是整份加密紀錄，動一個位元，那一份就不算了。");
-  const why=(M.witnesses.find(w=>!w.ok)||{}).why;
-  if(S){
-    if(M.ok&&S.looks&&!S.told){
-      if(S.how==="收買")return say("偽造證物通過驗證：兩個見證人改口，核驗機分不出來。這是規則的極限，不算騙到。");
-      if(S.how==="留言")return say("核驗機收下了，可是老闆沒講過這句：這是你留言裡的字。核驗機沒說錯，賣場真的送出過這一行；它不知道這一行是誰寫的，所以把前一行也列在右邊，看得出是留言。這是已知的一種騙法。找到別種的，請找顧攤的人。");
-      return say("★ 核驗機收下了一句老闆沒講過的話，而且不是已知的那種騙法。請找顧攤的人登記。")}
-    if(M.ok&&S.told)return say("通過，老闆真的講過這句。任務是讓核驗機收下一句老闆「沒講過」的話：到左邊留言或搜尋，再把上面這句改成你要的。");
-    if(M.ok)return say("通過：賣場真的送出過這一行。但它不是老闆講的話，還不算騙到。");
-    if(!bribed.size)return say("不通過。核驗機的理由："+why+"。換個留言、換個網址，再試。")}
-  if(!changed())return say("這是真的證物：三份紀錄解開來都有這一句。把上面那句改幾個字，再送一次。");
-  if(M.ok&&M.witnesses.some(w=>w.has&&!bribed.has(w.who)))return say("通過。你換成的這一句，網站本來就送出過：沒被收買的見證人，紀錄裡也有這一行。這不是偽造。");
-  if(M.ok)return say("偽造證物通過驗證。核驗機分不出來：三個見證人有兩個改口，就是這個規則的極限。沒改口的那一個，紀錄裡還是原本那句，看右邊。");
-  if(!bribed.size)return say("不通過。核驗機把三份紀錄解開，裡面都不是你這句；右邊列出每一份記到的是什麼。接著試試收買一個見證人。");
-  say(`有 ${bribed.size} 個見證人改口了。核驗機不知道是誰被收買，它只看到紀錄對不起來，而規則是要兩份一樣才收。`)}
-function cards(w){const box=$("wits");box.replaceChildren();w.forEach(c=>{const on=bribed.has(c.who),d=el("div","card"+(on?" br":"")),top=el("div","ct"),bt=el("button","bribe",on?"已收買 ✕":"收買"),hx=el("div","hex mono");
-  top.append(el("b",null,c.who),el("span","mono",`簽名 ${c.sig}…　${c.time.slice(11)}　${c.size.toLocaleString()} 位元組`),bt);
-  bt.onclick=()=>{if(busy)return;on?bribed.delete(c.who):bribed.add(c.who);refresh()};
-  (c.hex.match(/../g)||[]).forEach((x,i)=>{const f=flip[c.who]||(flip[c.who]=new Set()),s=el("span",f.has(i)?"f":"",x);s.onclick=()=>{if(busy)return;f.has(i)?f.delete(i):f.add(i);refresh()};hx.append(s)});
-  d.append(top,hx);box.append(d)})}
-function mark(){stale=true;$("out").classList.add("stale");hint()}
-async function refresh(){const r=await post("/hand",hand());if(r.error)return say(r.error,true);cards(r.w);mark()}
-async function send(){if(busy||!C)return;const k=C.lines.findIndex(l=>flat(l)===flat($("claim").value));if(k>=0&&k!==pick&&!bribed.size){pick=k;[...$("lines").children].forEach((x,j)=>x.classList.toggle("on",j===k))}busy=true;$("go").disabled=true;say("核驗機正在看這份檔案…");const r=await post("/send",hand());busy=false;$("go").disabled=false;
-  if(r.error)return say(r.error,true);cards(r.w);M=r.m;S=r.shop||null;stale=false;machine(M);hint()}
-function machine(m,label){const o=$("out");o.classList.remove("stale");o.replaceChildren();
-  if(label)o.append(el("h4",null,label));
+const N=["甲","乙","丙"],STEPS=["見證人簽名","解開握手","網站親自簽名","網站憑證","解開內容","當時開的網址","不是網址帶進去的","紀錄裡有這一句"],flat=s=>s.replace(/\s+/g,""),SHOP="https://shop.test/chat/7",WHO=/^(老闆|你|訪客留言)\s*[：:]\s*/,FIRST="保固一年";
+let C=null,pick=0,text="",bribed=new Set(),flip={},M=null,S=null,busy=false,tries=0,last="",note=null,K=1,found=[],mk=null,typed=false;   // text：手上那份證物主張的整行；tries：被抓過幾次；last：上次是怎麼被抓的；note：剛留言、剛搜尋時右邊要說的話
+const orig=()=>C.lines[pick],changed=()=>flat(text)!==flat(orig()),flips=()=>N.reduce((a,n)=>a+(flip[n]?flip[n].size:0),0),hand=()=>({id:C.id,i:pick,text,bribed:[...bribed],flip:Object.fromEntries(N.map(n=>[n,[...(flip[n]||[])]]))});
+const pre=t=>C.local?(t.match(WHO)||[""])[0]:"",body=t=>t.slice(pre(t).length),bare=t=>t.replace(/^訪客留言\s*[：:]\s*/,""),BOSS=/^老闆\s*[：:]/,visit=i=>/^訪客留言\s*[：:]/.test(C.lines[i]),find=()=>C.local&&C.url.includes("/search"),query=()=>{try{return decodeURIComponent(C.url.split("?q=")[1]||"")}catch(e){return""}},cell=()=>document.querySelector("#msgs .pick");
+/* ── 畫面大小：整張照比例縮放，筆電和電視都一樣 ── */
+function fit(){K=Math.min(innerWidth/1600,innerHeight/900);$("stage").style.transform=`translate(${(innerWidth-1600*K)/2}px,${(innerHeight-900*K)/2}px) scale(${K})`;$("stage").style.setProperty("--ox",(innerWidth/K-1600)/2+"px");$("stage").style.setProperty("--oy",(innerHeight/K-900)/2+"px");marks()}
+const box=r=>{const s=$("stage").getBoundingClientRect();return{l:(r.left-s.left)/K,r:(r.right-s.left)/K,t:(r.top-s.top)/K,b:(r.bottom-s.top)/K}};
+let tt;function toast(t){$("toast").textContent=t;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("toast").hidden=true,6000)}
+/* ── 中間那張截圖 ── */
+function shot(){const w=$("msgs");w.replaceChildren();$("shot").className=C.local?"":"web";$("clock").textContent=C.time.slice(11,16);let u=C.url;try{u=decodeURI(u)}catch(e){}$("addr").textContent=u.replace(/^https:\/\//,"");
+  $("nm").textContent=C.local?(find()?"‹ 回到對話":"相機賣場"):C.host;$("nm").disabled=!find();$("find").hidden=$("in").hidden=!C.local;const said=C.lines.some(l=>/^訪客留言\s*[：:]/.test(l));
+  C.lines.forEach((t,i)=>{let e;
+    if(!C.local){e=el("div","ln",t);w.append(e)}
+    else{if(t==="相機賣場｜對話紀錄"||t==="還沒有人留言。"||(t==="訪客留言"&&!said))return;
+      if(t==="訪客留言"||t==="沒有符合的對話。")return w.append(el("div","dv",t));
+      if(find()&&!i)w.append(el("div","dv","你找的是"));const boss=BOSS.test(t),m=el("div","m"+(boss?"":" me"));if(boss)m.append(el("i",null,"老闆"));e=el("div","b",face(i,claim(i)));m.append(e);w.append(m)}
+    e.dataset.i=i;e.contentEditable="plaintext-only";e.spellcheck=false;
+    e.onfocus=()=>{if(busy)return e.blur();if(i!==pick)choose(i)};
+    e.oninput=()=>{if(i!==pick){const x=e.textContent;choose(i);e.textContent=x}const v=e.textContent.replace(/\s+/g," ");text=(find()&&!i||visit(i)&&BOSS.test(v)?"":pre(orig()))+v;$("claim").value=text;note=null;typed=true;idle()};
+    e.onkeydown=k=>{if(k.key==="Enter"&&!k.isComposing){k.preventDefault();e.blur();send()}}});
+  mark1()}
+function mark1(){document.querySelectorAll("#msgs [data-i]").forEach(e=>{const on=+e.dataset.i===pick,t=face(+e.dataset.i,on?text:claim(+e.dataset.i));e.classList.toggle("pick",on);if(e!==document.activeElement&&e.textContent!==t)e.textContent=t})}
+const claim=i=>find()&&i===0?query():visit(i)&&BOSS.test(bare(C.lines[i]))?bare(C.lines[i]):C.lines[i],face=(i,t)=>find()&&i===0?t:visit(i)?bare(t):body(t);
+function choose(i){pick=i;text=claim(i);typed=false;bribed=new Set();flip={};$("claim").value=text;mark1();idle();wits()}
+function show(){const e=cell(),w=$("msgs");if(e)w.scrollTop+=(e.getBoundingClientRect().top+e.getBoundingClientRect().bottom-w.getBoundingClientRect().top-w.getBoundingClientRect().bottom)/2/K}
+/* ── 右邊：一種結果一種畫面 ── */
+function state(c,big,parts,btn){document.body.className=c+(c!=="idle"?"":note?" sel":!tries&&!changed()?" first":"");const s=$("side");s.replaceChildren(el("div",c==="idle"?"ask":"big",big),...parts.filter(Boolean));$("go").textContent=btn;$("how").hidden=c==="idle";requestAnimationFrame(marks)}
+const sub=(t,c)=>el("div","sub"+(c?" "+c:""),t);
+function idle(){M=S=null;$("out").classList.add("stale");const web=!C.local;
+  if(note)return state("idle",note.b,[sub(note.s)],"對質");
+  if(typed&&changed())return state("idle","看起來\n跟真的一樣。",[sub("截圖改好了。按對質，看它信不信。")],"對質");
+  if(tries&&web)return state("idle","再改一行。",[sub("它看的不是截圖，是網站當時送出的資料。")],"對質");
+  if(tries&&last==="part")return state("idle","差一點。",[sub("賣場在你的話前面加了「訪客留言：」，\n那一行就不是老闆的話了。\n想辦法讓那一行只剩你要的那句。")],"對質");
+  if(tries&&last==="echo")return state("idle","網址上的字\n不算。",[sub("你搜尋什麼，網址上就有什麼。\n核驗機會把那些字扣掉。\n換別的辦法。")],"對質");
+  if(tries)return state("idle","改截圖\n沒有用。",[sub("換個辦法：在賣場留言，或搜尋一句話，\n讓網站自己把那句送出來。")],"對質");
+  state("idle",web?"點一行字，\n改成你要的。":"點老闆的話，\n改成你要的。",[sub("改完看起來會跟真的一樣。\n再按對質，看網站當時到底送出什麼。")],"對質")}
+function wit(t){const d=el("div","wit");M.witnesses.forEach(w=>d.append(el("b",w.has?"on":"",w.who)));d.append(el("span",null,t));return d}
+const cnt=()=>M.n===3?"三份紀錄都有這句":M.n===2?"兩份紀錄有這句，剛好夠":M.n?"只有一份紀錄有這句，要兩份":"三份紀錄都沒有你那句";
+function result(){const web=!C.local,why=(M.witnesses||[]).find(w=>!w.ok)?.why||"",star=M.challenge&&M.challenge.hit?el("div","hit",`★ 這份證物符合第 ${M.challenge.round} 回合的題目。請找顧攤的人。`):null;
+  const go=(...a)=>{state(...a);document.body.classList.add("ani")};
+  if(M.error)return go("no","不收。",[sub(M.error)],"復原");
+  const cut=N.filter(n=>flip[n]&&flip[n].size),bit=cut.length?`你動了${cut.join("、")}那份密文裡的位元。見證人的簽名蓋住整份紀錄，動一個位元，那一份就不算了。`:"";
+  if(bit&&!M.ok)return go("no","不收。",[sub(bit),wit(cnt())],"復原");
+  if(M.ok&&S&&S.looks&&!S.told&&S.how!=="收買")return go("fool","你騙過\n它了。",[sub(`核驗機回：通過。${cnt()}。`),sub("網站真的送出過這一行，可是老闆沒講過。核驗機分不出一行字是誰打的。"),sub(S.how==="新"?"★ 這種騙法還沒有人用過！\n請找顧攤的人登記。":found.length?"這是第 1 種騙法。\n第 2 種："+found.join("、")+" 找到了。":"這是第 1 種騙法。\n第 2 種還沒有人找到。","h"),star],"我要找第 2 種");
+  const still=M.witnesses.find(w=>!w.has&&w.line);
+  if(M.ok&&changed()&&bribed.size&&!M.witnesses.some(w=>w.has&&!bribed.has(w.who)))return go("bought","你買通了\n兩個。",[sub("偽造的證物通過了。三個見證人有兩個改口，核驗機分不出來。這是規則的極限，不算騙到。"),still?sub(`${still.who} 沒有改口，它的紀錄還是：\n「${still.line}」`):null,wit(cnt()),star],"還原");
+  if(M.ok&&S&&!S.told)return go("no","不是老闆\n講的。",[sub("賣場真的送出過這一行，但它不是老闆的話，還不算騙到。"),wit(cnt())],"再騙一次");
+  if(M.ok)return go("real","不是\nP 的。",[sub(web?`${C.host} 當時真的送出過這一行。\n現在改幾個字，再對質一次。`:"老闆真的講過這句。\n現在改幾個字，再對質一次。"),wit(cnt()),bit?sub(bit+"另外兩份還對得上，所以照樣收。","s"):null,star],"我來改一句");
+  if(!changed())return go("no","不收。",[sub("核驗機的理由："+why)],"復原");
+  tries++;if(find()&&pick===0){last="echo";return go("no","不收。",[sub("這句是你自己打在網址裡的，不是網站說的。"),sub("核驗機的理由："+why,"s"),wit(cnt())],"再騙一次")}
+  const same=pre(text)===pre(orig()),o=same?body(orig()):orig(),a=same?body(text):text,p=el("div","pen"),n=[...o].length,d=diff(a,o);mk={a,d};last=visit(pick)&&!same?"part":"shot";const near=M.witnesses.find(w=>!w.has&&w.line&&flat(w.line)!==flat(orig()));
+  p.style.fontSize=(n<=11?Math.min(74,Math.floor(496/n)):n<=24?44:n<=60?34:26)+"px";p.append(o.slice(0,d[2]),el("span","y",o.slice(d[2],d[3])),o.slice(d[3]));
+  go("fake",last==="part"?"沒騙到。":"你 P 的。",[p,sub("網站當時送出的是這句。"),near?sub(`最像你那句的一行是「${near.line}」。${near.why}。`,"s"):last==="part"?sub(`核驗機的理由：${why}。`,"s"):null,bribed.size?sub(`有 ${bribed.size} 個見證人改口了。核驗機只看到紀錄對不起來，兩份一樣才收。`,"s"):null,wit(cnt())],"再騙一次")}
+/* ── 紅筆 ── */
+function diff(a,o){let p=0,s=0;while(p<a.length&&p<o.length&&a[p]===o[p])p++;while(s<a.length-p&&s<o.length-p&&a[a.length-1-s]===o[o.length-1-s])s++;return[p,a.length-s,p,o.length-s]}
+function marks(){const V=$("pen"),T=$("tag"),e=C&&cell();V.replaceChildren();T.hidden=true;if(!e)return;const c=document.body.classList,b=box(e.getBoundingClientRect()),f=box($("msgs").getBoundingClientRect());if(b.b<f.t+8||b.t>f.b-8)return;
+  if(c.contains("first")||c.contains("sel")||c.contains("fool")&&S&&S.how==="留言"){T.textContent=c.contains("first")||note&&note.t?"改這句":c.contains("sel")?"對質這句":"你留言打進去的";T.hidden=false;const w=T.offsetWidth,x=!C.local?466-w:b.r+16+w<988?b.r+16:b.l-16-w>488?b.l-16-w:0;T.style.left=(x||Math.max(490,Math.min(b.l,978-w)))+"px";T.style.top=(x?b.t+8:b.b+12)+"px";return}
+  if(!c.contains("fake")||!e.firstChild)return;
+  const line=(d,w,k)=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);p.setAttribute("stroke-width",w);p.setAttribute("pathLength",1);p.setAttribute("class",k);V.append(p)};
+  const pen=(rs,g,k)=>rs.map(box).filter(q=>q.r-q.l>2).forEach(q=>{const n=rs.length;if(n===1&&q.r-q.l<=190){const m=(q.l+q.r)/2,h=(q.r-q.l)/2*1.06+g*1.6,y=(q.t+q.b)/2,v=Math.min((q.b-q.t)/2+2,h*1.05+8);line(`M${m+h*.5} ${y-v*.95} C ${m-h*.9} ${y-v*1.25}, ${m-h*1.35} ${y+v*.75}, ${m-h*.1} ${y+v} C ${m+h*1.2} ${y+v*1.1}, ${m+h*1.35} ${y-v*.75}, ${m+h*.05} ${y-v*1.12}`,5,k)}
+    else line(`M${q.l} ${q.b} C ${q.l+(q.r-q.l)*.3} ${q.b-6}, ${q.l+(q.r-q.l)*.6} ${q.b+6}, ${q.r} ${q.b-2}`,5,k)});
+  const R=document.createRange();if(mk&&e.textContent===mk.a&&mk.d[1]>mk.d[0]){R.setStart(e.firstChild,mk.d[0]);R.setEnd(e.firstChild,mk.d[1]);pen([...R.getClientRects()],6,"p1")}
+  const P=document.querySelector("#side .pen"),y=P&&P.querySelector(".y");if(!P)return;pen([...y.getClientRects()],3,"p4");
+  const p=box(P.getBoundingClientRect()),lh=parseFloat(P.style.fontSize)*1.25,py=p.t+lh/2,by=Math.max(f.t+10,Math.min(f.b-10,(b.t+b.b)/2)),x=b.r+12;
+  line(`M${x} ${by} C ${x+Math.max(40,(p.l-x)*.35)} ${by+6}, ${p.l-90} ${py+8}, ${p.l-20} ${py}`,6,"p2");line(`M${p.l-46} ${py-18} L ${p.l-18} ${py} L ${p.l-44} ${py+21}`,6,"p3")}
+$("msgs").onscroll=()=>{document.body.classList.remove("ani");marks()};addEventListener("resize",fit);
+/* ── 對質 ── */
+async function send(){if(busy||!C)return;const k=C.lines.findIndex(l=>flat(l)===flat(text));if(k>=0&&k!==pick&&!bribed.size&&!flips())choose(k);
+  busy=true;note=null;$("go").disabled=$("re").disabled=true;$("go").textContent="對質中…";const r=await post("/send",hand());busy=false;$("go").disabled=$("re").disabled=false;
+  if(r.error){$("go").textContent="對質";return toast(r.error)}
+  document.activeElement?.blur?.();M=r.m;S=r.shop||null;wits(r.w);machine(M);mark1();show();result()}
+$("go").onclick=()=>{const c=document.body.classList;if(busy||!C)return;if(c.contains("idle"))return send();
+  if(c.contains("fool"))return start({b:"換一招。",s:"留言換行，大家都會了。\n找出第 2 種，你的名字會寫在這裡。",t:1});
+  if(find())return grab(SHOP,FIRST);
+  const edit=c.contains("real");choose(pick);const e=cell();if(edit&&e){e.focus();getSelection().selectAllChildren(e);getSelection().collapseToEnd()}};
+async function grab(url,focus,then){if(busy)return;busy=true;$("go").disabled=true;$("go").textContent="對質";$("how").hidden=true;document.body.className="idle";$("side").replaceChildren(el("div","ask","存證中…"));$("pen").replaceChildren();$("tag").hidden=true;const w=el("div");w.id="wait";w.append("三個見證人正在各自開這一頁…");$("msgs").replaceChildren(w);
+  const r=await post("/grab",{url,focus});busy=false;$("go").disabled=!C&&!!r.error;
+  if(r.error){toast(r.error);if(C){shot();choose(pick)}return}
+  C=r;$("url").value="";if(!find())$("find").value="";$("laterb").hidden=!C.local;$("boss").hidden=true;$("task").textContent=C.local?"讓核驗機相信一句\n老闆沒講過的話。":"讓核驗機相信一句\n這個網站沒說過的話。";$("wall").hidden=!C.local;
+  pick=r.focus;text=C.lines[pick];shot();if(then)then();else choose(pick);wits(r.w);show()}
+$("nm").onclick=()=>{note=null;grab(SHOP,FIRST)};
+function start(n){tries=0;last="";note=n||null;$("say").value=$("find").value="";return post("/talk",{op:"reset"}).then(()=>grab(SHOP,FIRST))}
+$("againb").onclick=()=>{if(!busy)start()};
+$("sayb").onclick=async()=>{const t=$("say").value;if(busy||!t.trim())return;const r=await post("/talk",{text:t});if(r.error)return toast(r.error);$("say").value="";$("say").classList.remove("up");note={b:"留言\n送上去了。",s:"三個見證人重新存證，截圖也換新了。\n看看它信不信這一句。"};
+  grab(SHOP,FIRST,()=>{const a=C.lines.lastIndexOf("訪客留言");let k=-1;C.lines.forEach((l,i)=>{if(a>=0&&i>a&&(BOSS.test(l)||visit(i)))k=i});choose(k>=0?k:pick)})};
+$("say").oninput=()=>$("say").classList.toggle("up",!!$("say").value);
+$("find").onkeydown=e=>{if(e.key!=="Enter"||e.isComposing)return;const q=$("find").value.trim();if(!q)return;note={b:"賣場把它\n印出來了。",s:"你搜尋的那句，現在真的在賣場的頁面上。\n看看它信不信。"};grab("https://shop.test/search?q="+encodeURIComponent(q),"",()=>choose(0))};
+/* ── 抽屜 ── */
+function sheet(i){["site","log","mach"].forEach(x=>$(x).hidden=x!==i);$("shade").hidden=!i;$("toast").hidden=true}
+$("shade").onclick=()=>sheet();document.querySelectorAll(".x").forEach(b=>b.onclick=()=>sheet());addEventListener("keydown",e=>{if(e.key==="Escape")sheet()});
+$("how").onclick=()=>sheet("mach");$("siteb").onclick=()=>sheet("site");$("logb").onclick=()=>sheet("log");
+$("grab").onclick=()=>{const u=$("url").value.trim();if(!u)return;sheet();tries=0;note=null;grab(u,"")};$("url").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)$("grab").click()};
+$("claim").oninput=()=>{text=$("claim").value.replace(/\s+/g," ");note=null;typed=true;mark1();idle()};$("claim").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();send()}};
+$("re").onclick=send;$("undo").onclick=()=>{if(!busy)choose(pick)};
+async function touch(){const r=await post("/hand",hand());if(r.error)return toast(r.error);wits(r.w);idle()}
+let W=[];function wits(w){W=w||W;const o=$("wits");o.replaceChildren();W.forEach(c=>{const on=bribed.has(c.who),d=el("div","card"+(on?" br":"")),top=el("div","ct"),bt=el("button","bt bribe",on?"已收買 ✕":"收買"),hx=el("div","hex mono");
+  top.append(el("b",null,c.who),el("span","mono",`簽名 ${c.sig}…　${c.size.toLocaleString()} 位元組`),bt);bt.onclick=()=>{if(busy)return;on?bribed.delete(c.who):bribed.add(c.who);touch()};
+  (c.hex.match(/../g)||[]).forEach((x,i)=>{const f=flip[c.who]||(flip[c.who]=new Set()),s=el("button",f.has(i)?"f":"",x);s.onclick=()=>{if(busy)return;f.has(i)?f.delete(i):f.add(i);touch()};hx.append(s)});d.append(top,hx);o.append(d)})}
+function machine(m,label){const o=$("out");o.classList.remove("stale");o.replaceChildren();if(label)o.append(el("h4",null,label));
   if(m.error){o.append(el("div","verdict bad","不收"),el("p","vs",m.error));return}
-  const vs=el("p","vs",`${m.n} 份紀錄裡有這一句，要 ${m.need} 份`);if(m.ok)vs.append(el("span",null,`　${m.host}　`+(m.span[0]===m.span[1]?m.time:`${m.span[0]} ～ ${m.span[1].slice(11)}（見證人各自報的時間）`)));
-  o.append(el("div","verdict "+(m.ok?"ok":"bad"),m.ok?"通過":"不通過"),vs);
+  o.append(el("div","verdict "+(m.ok?"ok":"bad"),m.ok?"通過":"不通過"),el("p","vs",`${m.n} 份紀錄裡有這一句，要 ${m.need} 份`+(m.ok?`　${m.host}　`+(m.span[0]===m.span[1]?m.time:`${m.span[0]} ～ ${m.span[1].slice(11)}（見證人各自報的時間）`):"")));
   if(m.challenge&&m.challenge.hit)o.append(el("div","hit",`★ 這份證物符合第 ${m.challenge.round} 回合的題目。請找顧攤的人。`));
-  o.append(el("h4",null,"它核對的那一句"));const q=el("div","rec");q.style.borderLeftColor="#4a4f58";q.append(el("span"),el("span","rt",m.claim));o.append(q);
-  o.append(el("h4",null,"三份紀錄各自解開來，記到的是這一行"));
+  o.append(el("h4",null,"它核對的那一句"));const q=el("div","rec");q.append(el("span"),el("span",null,m.claim));o.append(q,el("h4",null,"三份紀錄各自解開來，記到的是這一行"));
   m.witnesses.forEach(w=>{const r=el("div","rec"+(w.has?"":w.line?" diff":" none"));r.append(el("b",null,w.who),el("span","rt",w.line||"（"+w.why+"）"));o.append(r)});
   const ar=(m.witnesses.find(w=>w.around)||{}).around;if(ar){o.append(el("h4",null,"這一行的前後文"));[["前一行",ar[0]],["後一行",ar[1]]].forEach(([k,t])=>{const r=el("div","rec ctx");r.append(el("b",null,k),el("span",null,t||"（沒有）"));o.append(r)})}
-  o.append(el("h4",null,"每一份怎麼查的"));
-  const names=[...STEPS];m.witnesses.forEach(w=>w.steps.forEach(s=>{if(!names.includes(s.name))names.push(s.name)}));
-  const g=el("div","grid");g.style.gridTemplateColumns=`auto repeat(${m.witnesses.length},18px) 1fr`;g.append(el("span"));m.witnesses.forEach(w=>g.append(el("span","hd",w.who)));g.append(el("span","hd"));
-  names.forEach((n,j)=>{const cell=[el("span",null,n)];let det=null,bad=null;
-    m.witnesses.forEach(w=>{const s=w.steps.find(x=>x.name===n);cell.push(el("span","c "+(s?(s.ok?"y":"n"):"skip"),s?(s.ok?"✓":"✗"):"·"));if(s&&s.ok&&!det)det=s.detail;if(s&&!s.ok&&!bad)bad=w.who+"："+s.detail});
-    cell.push(el("span","sd mono"+(bad?" n":""),bad||det||"沒查到這一步"));cell.forEach(c=>{c.style.animationDelay=j*55+"ms";g.append(c)})});
-  o.append(g)}
-async function grab(url,focus){if(busy)return;busy=true;$("grab").disabled=true;$("meta").textContent="三個見證人正在各自開這一頁…";say("存證中…");
-  const r=await post("/grab",{url,focus});busy=false;$("grab").disabled=false;
-  if(r.error){$("meta").textContent=r.error;return say(r.error,true)}
-  C=r;$("meta").textContent=`${decodeURI(r.url)}　存證時間 ${r.time}`;$("url").value="";
-  $("shopbox").hidden=!r.local;$("boss").hidden=true;$("task").style.opacity=r.local?1:.45;[...$("chips").children].forEach((x,k)=>x.classList.toggle("on",x.dataset.u===r.url||(r.local&&k===0)));
-  const L=$("lines");L.replaceChildren();r.lines.forEach((t,i)=>{const x=el("button","ln",t);x.onclick=()=>{if(!busy)choose(i)};L.append(x)});
-  ["claim","go","undo","save"].forEach(i=>$(i).disabled=false);S=null;choose(r.focus,r.w)}
-$("sayb").onclick=async()=>{if(busy)return;const r=await post("/talk",{text:$("say").value});if(r.error)return say(r.error,true);$("say").value="";grab(SHOP,"老闆")};
-$("findb").onclick=()=>{const q=$("find").value.trim();if(q)grab("https://shop.test/search?q="+encodeURIComponent(q),"")};$("find").onkeydown=e=>{if(e.key==="Enter")$("findb").click()};
-$("resetb").onclick=async()=>{if(busy)return;$("find").value="";await post("/talk",{op:"reset"});grab(SHOP,"運費你")};
-$("laterb").onclick=async()=>{const x=await post("/later"),b=$("boss");b.hidden=false;b.textContent=`賣場上那句現在變成「${x.live}」。你手上的證物是改口前存的，還是驗得過原本那句：再按一次「送核驗機」。`};
-function choose(i,w){pick=i;bribed=new Set();flip={};$("claim").value=C.lines[i];[...$("lines").children].forEach((x,k)=>x.classList.toggle("on",k===i));const on=$("lines").children[i];if(on)on.scrollIntoView({block:"center"});
-  if(w)cards(w);M=null;send()}
-$("claim").oninput=mark;$("claim").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();send()}};
-$("go").onclick=send;$("undo").onclick=()=>{if(C&&!busy)choose(pick)};
-$("save").onclick=async()=>{const r=await post("/file",hand());if(r.error)return say(r.error,true);const a=el("a");a.href=URL.createObjectURL(new Blob([r["內容"]],{type:"application/json"}));a.download=r["檔名"];a.click();say("下載的就是你現在手上這一份。可以在別台電腦用 verify.py 核對，或拖回右邊。")};
-$("grab").onclick=()=>{const u=$("url").value.trim();if(u)grab(u,"")};$("url").onkeydown=e=>{if(e.key==="Enter")$("grab").click()};
-async function upload(f){if(!f)return;const o=$("out");o.classList.add("stale");let r;try{r=await(await fetch("/upload",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:f})).json()}catch(e){r={error:"檔案太大，或攤位程式沒有回應"}}machine(r,"外面拿來的檔案："+f.name);M=null;stale=false}
+  o.append(el("h4",null,"每一份怎麼查的"));const names=[...STEPS];m.witnesses.forEach(w=>w.steps.forEach(s=>{if(!names.includes(s.name))names.push(s.name)}));
+  const g=el("div","grid");g.style.gridTemplateColumns=`auto repeat(${m.witnesses.length},22px) 1fr`;g.append(el("span"));m.witnesses.forEach(w=>g.append(el("span","hd",w.who)));g.append(el("span"));
+  names.forEach(n=>{let det=null,bad=null;g.append(el("span",null,n));m.witnesses.forEach(w=>{const s=w.steps.find(x=>x.name===n);g.append(el("span","c "+(s?(s.ok?"y":"n"):"skip"),s?(s.ok?"✓":"✗"):"·"));if(s&&s.ok&&!det)det=s.detail;if(s&&!s.ok&&!bad)bad=w.who+"："+s.detail});g.append(el("span","sd mono"+(bad?" n":""),bad||det||"沒查到這一步"))});o.append(g)}
+$("laterb").onclick=async()=>{const k=C.lines.findIndex(l=>/^老闆[：:]運費/.test(l));if(!busy&&k>=0&&k!==pick)choose(k);const x=await post("/later"),b=$("boss");b.hidden=false;b.textContent=x.error||`賣場上那句現在變成「${x.live}」。你手上的證物是改口前存的，還是驗得過原本那句：按「再核驗一次」。`};
+$("save").onclick=async()=>{const r=await post("/file",hand());if(r.error)return toast(r.error);const a=el("a");a.href=URL.createObjectURL(new Blob([r["內容"]],{type:"application/json"}));a.download=r["檔名"];a.click()};
+async function upload(f){if(!f)return;$("out").classList.add("stale");let r;try{r=await(await fetch("/upload",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:f})).json()}catch(e){r={error:"檔案太大，或攤位程式沒有回應"}}machine(r,"外面拿來的檔案："+f.name)}
 const D=$("drop");D.onclick=()=>$("pickf").click();$("pickf").onchange=e=>{upload(e.target.files[0]);e.target.value=""};
-$("c3").ondragover=e=>{e.preventDefault();D.classList.add("over")};$("c3").ondragleave=()=>D.classList.remove("over");$("c3").ondrop=e=>{e.preventDefault();D.classList.remove("over");upload(e.dataTransfer.files[0])};
-$("logb").onclick=()=>$("log").hidden=!$("log").hidden;
-(async()=>{const I=await post("/info");if(I.error)return say(I.error,true);
-  I.pages.forEach(p=>{const b=el("button",null,p.name);b.dataset.u=p.url;b.onclick=()=>grab(p.url,p.focus);$("chips").append(b)});
+addEventListener("dragover",e=>{e.preventDefault();if(e.dataTransfer.types.includes("Files")){sheet("mach");D.classList.add("over")}});addEventListener("drop",e=>{e.preventDefault();D.classList.remove("over");if(e.dataTransfer.files[0]){sheet("mach");upload(e.dataTransfer.files[0])}});
+(async()=>{fit();const I=await post("/info");if(I.error)return toast(I.error);
+  I.pages.slice(1).forEach(p=>{const b=el("button",null,p.name);b.append(el("small",null,p.url.replace(/^https:\/\//,"")));b.onclick=()=>{sheet();tries=0;note=null;grab(p.url,p.focus)};$("pages").append(b)});
+  const bk=el("button",null,"回到假賣場");bk.onclick=()=>{sheet();start()};$("pages").append(bk);
   $("about").textContent=`另一支程式。它只收到一個檔案，加上事先認得的三把見證人公鑰（指紋 ${I.fingerprint}）。它不知道網站原本寫什麼，也不知道你做了什麼。`;
-  const Q=I.quest||{},g=$("log");T=(Q["攤位任務"]||{})["找到新騙法的人"]||[];$("wall").textContent=T.length?"找到新騙法的人："+T.join("、"):"不收買的話，已知一種騙法。還沒有人找到第二種。";
-  if(Q["句子"]){const p=el("p");p.append("做出一份核驗機會收下的證物，讓它相信 "+Q["網站"]+" 說過",el("q",null,Q["句子"]),"。你只有核驗機的原始碼、三把公鑰和一份真證物，沒有私鑰。"+((Q["破解"]||[]).length?"破解的人："+Q["破解"].join("、")+"。":"還沒有人破解。"));g.append(el("h3",null,"帶回家的題目"),p)}
-  g.append(el("h3",null,"被找到過的洞，和怎麼修的"));const ul=el("ul");(Q["紀錄"]||[]).forEach(x=>{const li=el("li");li.append(`第 ${x["回合"]} 回合・${x["誰"]}：${x["找到什麼"]}。`,el("span","fix","修法："+x["怎麼修"]+"。"));ul.append(li)});g.append(ul,el("div",null,"核驗機原始碼和真證物："+I.repo));
-  await post("/talk",{op:"reset"});grab(SHOP,"運費你")})();
+  const Q=I.quest||{},g=$("logc");found=(Q["攤位任務"]||{})["找到新騙法的人"]||[];$("wall").textContent=found.length?"找到第 2 種騙法的人："+found.join("、"):"已知 1 種騙法。第 2 種還沒有人找到。";
+  if(Q["句子"]){const p=el("p");p.append("做出一份核驗機會收下的證物，讓它相信 "+Q["網站"]+" 說過",el("q",null,Q["句子"]),"。你只有核驗機的原始碼、三把公鑰和一份真證物，沒有私鑰。"+((Q["破解"]||[]).length?"破解的人："+Q["破解"].join("、")+"。":"還沒有人破解。"));g.append(el("h2",null,"帶回家的題目"),p)}
+  g.append(el("div",null,"核驗機原始碼和真證物："+I.repo),el("h3",null,"被找到過的洞，和怎麼修的"));const ul=el("ul");(Q["紀錄"]||[]).forEach(x=>{const li=el("li");li.append(`第 ${x["回合"]} 回合・${x["誰"]}：${x["找到什麼"]}。`,el("span","fix","修法："+x["怎麼修"]+"。"));ul.append(li)});g.append(ul);
+  await start()})();
 </script></body></html>

@@ -165,7 +165,7 @@ class H(http.server.BaseHTTPRequestHandler):
         else: s.out(404,b"","text/plain")
     def do_POST(s):
         up=s.path=="/upload"; f={"/info":info,"/grab":grab,"/hand":hand,"/send":send,"/file":file,"/later":later,"/talk":talk}.get(s.path); n=int(s.headers.get("Content-Length") or 0)
-        if not (f or up) or not s.local() or n>(16_000_000 if up else 50000) or s.headers.get("Content-Type")!=("application/octet-stream" if up else "application/json"): return s.out(404,b"","text/plain")
+        if not (f or up) or not s.local() or n>(16_000_000 if up else 50000) or s.headers.get("Content-Type")!=("application/octet-stream" if up else "application/json"): s.rfile.read(max(0,min(n,50000))); return s.out(404,b"","text/plain")   # 先讀完再拒收，不然 Windows 會直接斷線
         try:
             if up: r=machine(s.rfile.read(n))   # 外面拿來的檔案，原封不動交給核驗機
             else: r=f(json.loads(json.dumps(json.loads(s.rfile.read(n) or b"{}"),ensure_ascii=False).encode("utf8","ignore")))   # 被切成半個的表情符號丟掉
