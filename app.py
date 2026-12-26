@@ -142,7 +142,12 @@ def talk(b):
             if not t: raise Bad("留言不能是空的")
             said.append(t); del said[:-3]   # 只留最新三則
         return {"said":list(said)}
-def file(b): r,e=build(b); return {"檔名":"證物_"+r["host"]+".json","內容":dump(e).decode()}
+def file(b):
+    """下載當下手上那份證物。例外：真網站上收買過見證人的那一份不給下載。
+    那種檔案用公開的三把公鑰驗得過，帶出攤位就能拿去冒充真網站說過的話；假賣場的才可以帶走。"""
+    r,e=build(b)
+    if r["host"]!="shop.test" and any(n in "甲乙丙" for n in (b.get("bribed") or [])) and norm(e["主張"])!=norm(r["lines"][int(b.get("i") or 0)]): raise Bad("收買過見證人的假證物，只有假賣場那一頁可以下載。真網站的帶得走，就能拿去騙人。")
+    return {"檔名":"證物_"+r["host"]+".json","內容":dump(e).decode()}
 def later(b):
     """十秒例子：假賣場的老闆事後改口。"""
     with lock:

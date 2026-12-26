@@ -152,7 +152,7 @@ function choose(i,w){pick=i;bribed=new Set();flip={};$("claim").value=C.lines[i]
   if(w)cards(w);M=null;send()}
 $("claim").oninput=mark;$("claim").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();send()}};
 $("go").onclick=send;$("undo").onclick=()=>{if(C&&!busy)choose(pick)};
-$("save").onclick=async()=>{const r=await post("/file",hand());if(r.error)return say(r.error,true);const a=el("a");a.href=URL.createObjectURL(new Blob([r["內容"]],{type:"application/json"}));a.download=r["檔名"];a.click();say("下載的就是你現在手上這一份，改過的也一樣。可以在別台電腦用 verify.py 核對，或拖回右邊。")};
+$("save").onclick=async()=>{const r=await post("/file",hand());if(r.error)return say(r.error,true);const a=el("a");a.href=URL.createObjectURL(new Blob([r["內容"]],{type:"application/json"}));a.download=r["檔名"];a.click();say("下載的就是你現在手上這一份。可以在別台電腦用 verify.py 核對，或拖回右邊。")};
 $("grab").onclick=()=>{const u=$("url").value.trim();if(u)grab(u,"")};$("url").onkeydown=e=>{if(e.key==="Enter")$("grab").click()};
 async function upload(f){if(!f)return;const o=$("out");o.classList.add("stale");let r;try{r=await(await fetch("/upload",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:f})).json()}catch(e){r={error:"檔案太大，或攤位程式沒有回應"}}machine(r,"外面拿來的檔案："+f.name);M=null;stale=false}
 const D=$("drop");D.onclick=()=>$("pickf").click();$("pickf").onchange=e=>{upload(e.target.files[0]);e.target.value=""};

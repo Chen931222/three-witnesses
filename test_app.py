@@ -84,7 +84,9 @@ srv.shutdown()
 def tp(path): return (b"Content-Type: text/html; charset=big5\r\n" if path=="/big5" else b""),{"/big5":"<p>hello</p>","/2027/x":"<p>今年是活動年</p><p>地點：圓山</p>","/empty":"<script>x</script>"}[path]
 TS=app.Site(app.mkcert("t.test",app.CA),tp); tk=lambda path: app.take("https://t.test"+path,"t.test",("127.0.0.1",TS.port),path,app.CA[1])
 bad("不是 UTF-8 的頁面",lambda: tk("/big5")); bad("沒有字的頁面",lambda: tk("/empty"))
-t=tk("/2027/x"); ck("網址裡本來就有的字不列出來",t["lines"]==["今年是活動年","地點：圓山"],str(t["lines"]))
+t=tk("/2027/x"); bad("假賣場以外的網站，收買過的證物不給下載",lambda: app.file({"id":t["id"],"i":1,"text":"地點：火星","bribed":["甲","乙"]}))
+x=json.loads(app.file({"id":t["id"],"i":1,"text":"地點：火星"})["內容"]); ck("假賣場以外的網站，沒收買的還是可以下載",x["主張"]=="地點：火星" and x["證詞"]==t["e"]["證詞"],"三份證詞原封不動")
+ck("網址裡本來就有的字不列出來",t["lines"]==["今年是活動年","地點：圓山"],str(t["lines"]))
 for u in ("https://127.0.0.1/","https://localhost/","https://192.168.1.1/","https://10.0.0.1/x","http://example.com/","https://example.com:8443/","ftp://example.com/","https://shop.test/other"):
     bad("不連 "+u,lambda: app.grab({"url":u}))
 # ---- 真的網站 ----
