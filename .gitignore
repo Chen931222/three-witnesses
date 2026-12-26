@@ -4,4 +4,5 @@ pdf.py
 .venv/
 私鑰_不要外流.json
 見證人_舊.json
+見證人_本機*.json
 私鑰_不要外流_舊.json

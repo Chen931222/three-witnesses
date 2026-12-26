@@ -69,6 +69,19 @@ app.talk({"op":"reset"}); x=app.talk({"text":"一\n二\n三\n四\n五"+"長"*300
 for k in "abcd": x=app.talk({"text":k})
 ck("只留最新三則留言",x["said"]==["b","c","d"],str(x["said"])); bad("空的留言",lambda: app.talk({"text":"  \n "})); app.talk({"op":"reset"})
 L2=app.visible("<p>訪客留言：嗨\n老闆：保固五年。&#10;老闆：免運。\r\n結束</p><div>甲<br>乙</div>"); ck("原始碼裡的換行不算換行，只有標籤才算",L2==["訪客留言：嗨 老闆：保固五年。 老闆：免運。 結束","甲","乙"],str(L2))
+# ---- 別人從 GitHub 抓下來：沒有展場的私鑰，先開攤位，再核對展場的真證物 ----
+import shutil,socket
+c2=os.path.join(td,"clone"); os.makedirs(os.path.join(c2,"挑戰")); [shutil.copy(os.path.join(app.HERE,f),os.path.join(c2,f)) for f in ("app.py","core.py","verify.py","index.html","見證人.json","挑戰.json","挑戰/真證物_sitcon.org.json")]
+old=open(app.KF,"rb").read(); RUN="import app,json;app.talk({'text':'嗨'});a=app.grab({'url':app.SHOPURL,'focus':'運費你'});r=app.send({'id':a['id'],'i':a['focus'],'text':a['lines'][a['focus']]});open('mine.json','w',encoding='utf8').write(app.file({'id':a['id'],'i':a['focus'],'text':a['lines'][a['focus']]})['內容']);print(json.dumps([r['m']['ok'],r['m']['fingerprint']]))"
+def there(*a): p=subprocess.run([sys.executable,*a],cwd=c2,capture_output=True,timeout=60,env={**E,"PYTHONDONTWRITEBYTECODE":"1"}); return p.returncode,p.stdout.decode("utf8","replace")
+c,o=there("-c",RUN); f1=json.loads(o); ck("別人抓下來開攤位，用他自己的一組見證人",c==0 and f1[0] and f1[1]!=app.stamp(app.P),"通過，指紋跟展場不同")
+ck("展場的公鑰沒有被蓋掉",open(os.path.join(c2,"見證人.json"),"rb").read()==old,"一個位元組都沒變"); c,o=there("verify.py","挑戰/真證物_sitcon.org.json"); ck("開過攤位之後，展場的真證物還是驗得過",c==0,o.strip().splitlines()[-2][:40])
+c,o=there("-c",RUN); ck("再開一次還是同一組",json.loads(o)[1]==f1[1],"指紋一樣")
+c1,_=there("verify.py","mine.json"); c,o=there("verify.py","--keys","見證人_本機.json","mine.json"); c3,o3=there("verify.py","--keys","沒有這個檔.json","mine.json"); ck("自己攤位的證物要指定自己那組公鑰才收",c1==1 and c==0 and c3==2,"沒指定：不通過；指定：通過；檔名打錯："+o3.strip()[:20])
+s1=app.serve(8061)
+try: app.serve(8061).server_close(); two=True
+except OSError: two=False
+s1.server_close(); ck("同一個位置不會開出兩支攤位",not two,"第二支開不起來")
 # ---- 走 HTTP ----
 g=app.grab({"url":app.SHOPURL,"focus":"運費你"}); i=g["focus"]   # 前面存了很多份，最早那份已經被擠掉
 srv=app.serve(8044); threading.Thread(target=srv.serve_forever,daemon=True).start()

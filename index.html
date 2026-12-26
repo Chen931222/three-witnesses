@@ -1,58 +1,60 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>截圖是你 P 的</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#f2efe8;--card:#fbfaf6;--ink:#1d1c1a;--dim:#77726a;--line:#d8d3c7;--red:#b8321f;--green:#1c7a4a;--amber:#9a6200;--m:#14161a;--m2:#1d2026;--mt:#e7e4dc;--md:#8b9099;--mg:#62d08e;--mr:#ff7663;--ma:#f0b94b}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:14px/1.55 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
 .mono{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px}
 button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
-header{padding:10px 18px 8px;display:flex;align-items:center;gap:16px}#why{flex:1;font-size:14px;line-height:1.45}
-#task{margin:0 18px 10px;padding:8px 14px;background:var(--ink);color:var(--bg);border-radius:8px;font-size:15px;display:flex;gap:14px;align-items:baseline}#task b{font-size:13px;letter-spacing:.1em;color:#f0b94b;white-space:nowrap}#task span{flex:1}#task small{color:#b9b4a8;white-space:nowrap}
+header{padding:10px 18px 8px;display:flex;align-items:center;gap:16px}#why{flex:1;font-size:15px;line-height:1.45}
+#task{margin:0 18px 10px;padding:8px 14px;background:var(--ink);color:var(--bg);border-radius:8px;font-size:15px;display:flex;gap:14px;align-items:baseline}#task b{font-size:14px;letter-spacing:.1em;color:#f0b94b;white-space:nowrap}#task span{flex:1}#task small{color:#b9b4a8;white-space:nowrap}
 h1{font-size:21px;margin:0;white-space:nowrap}
 #log q{color:var(--red);quotes:"「" "」"}
-#log{position:absolute;right:18px;top:54px;width:560px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:14px 16px;z-index:5;box-shadow:0 12px 40px #0003;font-size:13px}
-#log h3{margin:0 0 6px;font-size:14px}#log li{margin:4px 0}#log .fix{color:var(--green)}
+#log{position:absolute;right:18px;top:54px;width:560px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:14px 16px;z-index:5;box-shadow:0 12px 40px #0003;font-size:14px}
+#log h3{margin:0 0 6px;font-size:15px}#log li{margin:4px 0}#log .fix{color:var(--green)}
 main{flex:1;min-height:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.05fr 1.25fr}
 section{min-height:0;display:flex;flex-direction:column;padding:12px 16px 14px;border-right:1px solid var(--line);overflow:auto}section>*{flex-shrink:0}
-h2{font-size:13px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;letter-spacing:.06em;white-space:nowrap}
-h2 i{font-style:normal;font-size:11px;border:1px solid currentColor;border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center}
+h2{font-size:14px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;letter-spacing:.06em;white-space:nowrap}
+h2 i{font-style:normal;font-size:12.5px;border:1px solid currentColor;border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center}
 h2 small{font-weight:400;color:var(--dim);letter-spacing:0;white-space:normal}
 #chips{display:flex;flex-wrap:wrap;gap:6px}#chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #urlrow{display:flex;gap:6px;margin:8px 0}#url{flex:1;min-width:0;font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
-#meta{font-size:12px;color:var(--dim);min-height:18px;word-break:break-all}
-#boss{font-size:12.5px;background:#fff6d8;border:1px solid #e4d08a;border-radius:6px;padding:6px 9px;margin-top:6px}
-#shopbox{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;margin-top:8px;display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:end}#shopbox textarea,#shopbox input{font:inherit;width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;resize:none}#shopbox .row{grid-column:1/3;display:flex;gap:8px;font-size:12px}#shopbox .row button{font-size:12px;padding:2px 8px}
-details{margin-top:10px}summary{cursor:pointer;font-size:12.5px;color:var(--dim);margin-bottom:6px}details #acts2{display:flex;gap:8px;margin:2px 0 4px}
+#meta{font-size:13px;color:var(--dim);min-height:18px;word-break:break-all}
+#boss{font-size:13.5px;background:#fff6d8;border:1px solid #e4d08a;border-radius:6px;padding:6px 9px;margin-top:6px}
+#shopbox{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;margin-top:8px;display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:end}#shopbox textarea,#shopbox input{font:inherit;width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;resize:none}#shopbox .row{grid-column:1/3;display:flex;gap:8px;font-size:13px}#shopbox .row button{font-size:13px;padding:2px 8px}
+details{margin-top:10px}summary{cursor:pointer;font-size:13.5px;color:var(--dim);margin-bottom:6px}details #acts2{display:flex;gap:8px;margin:2px 0 4px}
 #lines{flex:1 1 0;min-height:160px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
-.ln{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #ebe7dc;border-radius:0;background:none;padding:5px 10px;font-size:13px}
+.ln{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #ebe7dc;border-radius:0;background:none;padding:5px 10px;font-size:14px}
 .ln:hover{background:#efeadd}.ln.on{background:var(--ink);color:var(--bg)}
-label.cap{font-size:12px;color:var(--dim);margin:2px 0 3px;display:block}
+label.cap{font-size:13px;color:var(--dim);margin:2px 0 3px;display:block}
 #claim{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:#fff;resize:none}
-#orig{font-size:12px;color:var(--dim);min-height:18px;margin:3px 0 8px}
+#orig{font-size:13px;color:var(--dim);min-height:18px;margin:3px 0 8px}
 .card{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:7px 10px;margin-bottom:7px}
 .card.br{border-color:var(--red);background:#fbeeea}
-.ct{display:flex;align-items:center;gap:8px}.ct b{font-size:15px}.ct span{flex:1;font-size:11px;color:var(--dim)}
+.ct{display:flex;align-items:center;gap:8px}.ct b{font-size:15px}.ct span{flex:1;font-size:12.5px;color:var(--dim)}
 .bribe{white-space:nowrap}.card.br .bribe{background:var(--red);color:#fff;border-color:var(--red)}
-.hex{font-size:11.5px;margin-top:5px;display:flex;flex-wrap:wrap;gap:2px;color:#4b4741}
+.hex{font-size:13px;margin-top:5px;display:flex;flex-wrap:wrap;gap:2px;color:#4b4741}
 .hex span{padding:0 2px;border-radius:3px;cursor:pointer}.hex span:hover{background:#e4dfd2}.hex span.f{background:var(--red);color:#fff}
 #acts{display:flex;gap:8px;margin:8px 0 8px}#go{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:7px 16px;font-size:15px;flex:1}
-#hint{font-size:13.5px;border-left:3px solid var(--ink);padding:2px 0 2px 10px;min-height:42px}#hint.err{border-color:var(--red);color:var(--red)}
-#honest{margin-top:auto;padding-top:14px;font-size:11.5px;color:var(--dim);line-height:1.5}
+#hint{font-size:14.5px;border-left:3px solid var(--ink);padding:2px 0 2px 10px;min-height:42px}#hint.err{border-color:var(--red);color:var(--red)}
+#honest{margin-top:auto;padding-top:14px;font-size:13px;color:var(--dim);line-height:1.5}
 #c3{background:var(--m);color:var(--mt);border-right:0}#c3 h2 small{color:var(--md)}
-#about{font-size:12px;color:var(--md);line-height:1.5;margin-bottom:8px}
+#about{font-size:13px;color:var(--md);line-height:1.5;margin-bottom:8px}
 #out{flex:1}#out.stale{opacity:.35}
 .verdict{font-size:38px;font-weight:700;line-height:1.1;letter-spacing:.04em}.verdict.ok{color:var(--mg)}.verdict.bad{color:var(--mr)}
-.vs{margin:2px 0 8px;font-size:13px;color:var(--mt)}.vs span{color:var(--md)}
+.vs{margin:2px 0 8px;font-size:14px;color:var(--mt)}.vs span{color:var(--md)}
 .hit{background:var(--ma);color:#000;border-radius:6px;padding:6px 10px;margin:6px 0;font-weight:700}
-h4{margin:10px 0 4px;font-size:11.5px;font-weight:400;color:var(--md);letter-spacing:.08em}
-.rec{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:4px 8px;background:var(--m2);border-radius:5px;margin-bottom:3px;font-size:13.5px;border-left:3px solid var(--mg)}
-.rec.ctx{border-left-color:#4a4f58;font-size:12.5px;color:var(--md)}.rec.ctx b{font-weight:400;white-space:nowrap}.rec.ctx{grid-template-columns:44px 1fr}.rec.diff{border-left-color:var(--ma)}.rec.diff .rt{color:var(--ma)}.rec.none{border-left-color:var(--mr)}.rec.none .rt{color:var(--mr)}
-.grid{display:grid;column-gap:8px;row-gap:3px;font-size:12px;align-items:baseline}
+h4{margin:10px 0 4px;font-size:13px;font-weight:400;color:var(--md);letter-spacing:.08em}
+.rec{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:4px 8px;background:var(--m2);border-radius:5px;margin-bottom:3px;font-size:14.5px;border-left:3px solid var(--mg)}
+.rec.ctx{border-left-color:#4a4f58;font-size:13.5px;color:var(--md)}.rec.ctx b{font-weight:400;white-space:nowrap}.rec.ctx{grid-template-columns:44px 1fr}.rec.diff{border-left-color:var(--ma)}.rec.diff .rt{color:var(--ma)}.rec.none{border-left-color:var(--mr)}.rec.none .rt{color:var(--mr)}
+.grid{display:grid;column-gap:8px;row-gap:3px;font-size:13px;align-items:baseline}
 .grid>*{animation:in .25s both}.grid .hd{color:var(--md);text-align:center}.grid .c{text-align:center;font-weight:700}
-.grid .y{color:var(--mg)}.grid .n{color:var(--mr)}.grid .skip{color:#4a4f58}.grid .sd{color:var(--md);font-size:11px;word-break:break-all;line-height:1.35}.grid .sd.n{color:var(--mr)}
+.grid .y{color:var(--mg)}.grid .n{color:var(--mr)}.grid .skip{color:#4a4f58}.grid .sd{color:var(--md);font-size:12.5px;word-break:break-all;line-height:1.35}.grid .sd.n{color:var(--mr)}
 @keyframes in{from{opacity:0;transform:translateY(3px)}}
-#drop{margin-top:10px;border:1px dashed #4a4f58;border-radius:6px;padding:8px 10px;font-size:12px;color:var(--md);text-align:center;cursor:pointer}#drop.over{border-color:var(--mg);color:var(--mg)}
+#drop{margin-top:10px;border:1px dashed #4a4f58;border-radius:6px;padding:8px 10px;font-size:13px;color:var(--md);text-align:center;cursor:pointer}#drop.over{border-color:var(--mg);color:var(--mg)}
 @media(max-width:900px){main{grid-template-columns:1fr}section{border-right:0;border-bottom:1px solid var(--line)}body{height:auto}}
+/* 大螢幕、展場共用電視：整頁等比放大 */
+@media(min-width:1700px){body{zoom:1.3}}@media(min-width:2300px){body{zoom:1.7}}@media(min-width:3400px){body{zoom:2.5}}
 </style></head><body>
 <header><h1>截圖是你 P 的</h1><div id="why">聊天截圖按 F12 就能改，真的截圖也能被一句「你 P 的」賴掉。這裡不看截圖：三個見證人各自封存網站當時送出的加密資料，核驗機只認那個。</div><button id="logb">帶回家的題目・被找到過的洞</button></header>
 <div id="task"><b>任務</b><span>讓右邊的核驗機收下一句<u>老闆沒講過的話</u>。你可以在賣場留言、搜尋，選要存證哪個網址，再決定要主張哪一句。</span><small id="wall"></small></div>
@@ -123,7 +125,7 @@ async function send(){if(busy||!C)return;const k=C.lines.findIndex(l=>flat(l)===
 function machine(m,label){const o=$("out");o.classList.remove("stale");o.replaceChildren();
   if(label)o.append(el("h4",null,label));
   if(m.error){o.append(el("div","verdict bad","不收"),el("p","vs",m.error));return}
-  const vs=el("p","vs",`${m.n} 份紀錄裡有這一句，要 ${m.need} 份`);if(m.ok)vs.append(el("span",null,`　${m.host}　`+(m.span[0]===m.span[1]?m.time:`見證人報的時間不一樣：${m.span[0]} ～ ${m.span[1].slice(11)}`)));
+  const vs=el("p","vs",`${m.n} 份紀錄裡有這一句，要 ${m.need} 份`);if(m.ok)vs.append(el("span",null,`　${m.host}　`+(m.span[0]===m.span[1]?m.time:`${m.span[0]} ～ ${m.span[1].slice(11)}（見證人各自報的時間）`)));
   o.append(el("div","verdict "+(m.ok?"ok":"bad"),m.ok?"通過":"不通過"),vs);
   if(m.challenge&&m.challenge.hit)o.append(el("div","hit",`★ 這份證物符合第 ${m.challenge.round} 回合的題目。請找顧攤的人。`));
   o.append(el("h4",null,"它核對的那一句"));const q=el("div","rec");q.style.borderLeftColor="#4a4f58";q.append(el("span"),el("span","rt",m.claim));o.append(q);
@@ -161,8 +163,8 @@ $("logb").onclick=()=>$("log").hidden=!$("log").hidden;
 (async()=>{const I=await post("/info");if(I.error)return say(I.error,true);
   I.pages.forEach(p=>{const b=el("button",null,p.name);b.dataset.u=p.url;b.onclick=()=>grab(p.url,p.focus);$("chips").append(b)});
   $("about").textContent=`另一支程式。它只收到一個檔案，加上事先認得的三把見證人公鑰（指紋 ${I.fingerprint}）。它不知道網站原本寫什麼，也不知道你做了什麼。`;
-  const Q=I.quest||{},g=$("log");$("wall").textContent=(Q["破解"]||[]).length?"找到新騙法的人："+Q["破解"].join("、"):"已知一種騙法。還沒有人找到第二種。";
-  if(Q["句子"]){const p=el("p");p.append("做出一份核驗機會收下的證物，讓它相信 "+Q["網站"]+" 說過",el("q",null,Q["句子"]),"。你只有核驗機的原始碼、三把公鑰和一份真證物，沒有私鑰。");g.append(el("h3",null,"帶回家的題目"),p)}
+  const Q=I.quest||{},g=$("log");T=(Q["攤位任務"]||{})["找到新騙法的人"]||[];$("wall").textContent=T.length?"找到新騙法的人："+T.join("、"):"不收買的話，已知一種騙法。還沒有人找到第二種。";
+  if(Q["句子"]){const p=el("p");p.append("做出一份核驗機會收下的證物，讓它相信 "+Q["網站"]+" 說過",el("q",null,Q["句子"]),"。你只有核驗機的原始碼、三把公鑰和一份真證物，沒有私鑰。"+((Q["破解"]||[]).length?"破解的人："+Q["破解"].join("、")+"。":"還沒有人破解。"));g.append(el("h3",null,"帶回家的題目"),p)}
   g.append(el("h3",null,"被找到過的洞，和怎麼修的"));const ul=el("ul");(Q["紀錄"]||[]).forEach(x=>{const li=el("li");li.append(`第 ${x["回合"]} 回合・${x["誰"]}：${x["找到什麼"]}。`,el("span","fix","修法："+x["怎麼修"]+"。"));ul.append(li)});g.append(ul,el("div",null,"核驗機原始碼和真證物："+I.repo));
   await post("/talk",{op:"reset"});grab(SHOP,"運費你")})();
 </script></body></html>

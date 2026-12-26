@@ -4,7 +4,7 @@
   python verify.py 證物.json              核對證物裡主張的那一句
   python verify.py 證物.json "一句話"      改核對你指定的一句（要是頁面上完整的一行）
   python verify.py --json 證物.json        給程式讀的結果（檔名寫 - 就從標準輸入讀）
-見證人的公鑰讀同一個資料夾的 見證人.json。結束代碼：0 通過，1 不通過，2 不是證物檔。"""
+見證人的公鑰讀同一個資料夾的 見證人.json（展場那一組）。要核對自己開的攤位做出來的證物，加上 --keys 見證人_本機.json。結束代碼：0 通過，1 不通過，2 不是證物檔。"""
 import json,os,sys
 from core import *
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +25,7 @@ def judge(raw,claim=None,keys=None,ch=None):
         if not isinstance(D,list) or not 1<=len(D)<=6 or not all(isinstance(d,dict) and isinstance(d.get("p"),dict) and isinstance(d.get("keys"),dict) and isinstance(d.get("sig"),str) for d in D) or not isinstance(q,str) or not norm(q) or len(q)>300: raise ValueError
     except Exception: return {"error":"這不是證物檔，或格式壞掉了"}
     local=demo is not None and all(d["p"].get("host")=="shop.test" for d in D)   # 其他網站一律用這台電腦信任的憑證機構
-    r=verify({"quote":q,"證詞":D},P,demo if local else None,exact=True); host=urllib.parse.urlsplit(r["url"]).hostname if r["url"] else None; c=quest(ch); W=[]
+    r=verify({"quote":q,"證詞":D},P,demo if local else None,exact=True); host=urllib.parse.urlsplit(r["url"]).hostname if r["url"] else None; c=quest(ch) if keys is None or ch else None; W=[]   # 換了別組公鑰，就不算挑戰題
     for v in r["votes"]:
         W.append({"who":clean(v["who"])[:12],"ok":v["ok"],"why":clean(v.get("why") or "")[:200],"time":v.get("time"),"line":clean(v.get("line") or "")[:300],"has":any(s["name"]=="紀錄裡有這一句" and s["ok"] for s in v["steps"]),"around":[clean(x)[:200] for x in v["around"]] if v.get("around") else None,"steps":[{"name":s["name"],"ok":s["ok"],"detail":clean(s["detail"])[:300]} for s in v["steps"]]})
     return {"ok":r["ok"],"n":r["n"],"need":2,"claim":clean(q),"host":host,"url":clean(urllib.parse.unquote(r["url"]))[:300] if r["url"] else None,"time":r["time"],"span":r["span"],"fingerprint":stamp(P),"witnesses":W,
@@ -43,11 +43,15 @@ def show(r):
     if r["challenge"] and r["challenge"]["hit"]: print(f"★ 這份證物符合第 {r['challenge']['round']} 回合的題目。")
     return 0 if r["ok"] else 1
 def main(a):
-    js="--json" in a; a=[x for x in a if x!="--json"]
+    js="--json" in a; a=[x for x in a if x!="--json"]; keys=None
+    if "--keys" in a:
+        i=a.index("--keys"); keys=a[i+1] if i+1<len(a) else ""; a=a[:i]+a[i+2:]
+        try: ring(keys or "-")
+        except Exception: print("讀不到這個公鑰檔："+clean(keys)); return 2
     if not a: print(__doc__); return 2
     try: raw=sys.stdin.buffer.read(60_000_001) if a[0]=="-" else open(a[0],"rb").read(60_000_001)
     except OSError: raw=b""
-    r=judge(raw,a[1] if len(a)>1 else None)
+    r=judge(raw,a[1] if len(a)>1 else None,keys)
     if not js: sys.stdout.reconfigure(errors="replace"); return show(r)
     sys.stdout.buffer.write(json.dumps(r,ensure_ascii=False).encode()); return 2 if "error" in r else 0 if r["ok"] else 1
 if __name__=="__main__": sys.exit(main(sys.argv[1:]))

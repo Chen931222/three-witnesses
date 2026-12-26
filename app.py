@@ -3,27 +3,29 @@
   存證　　三個見證人各自幫你開一次網頁，把網站送來的加密資料封存、簽名。
   你手上　證物檔在你手上：你可以改它主張的那一句、動裡面的位元，或讓見證人改口。
   核驗機　另外開一支 verify.py，只把證物檔的內容交給它。它不知道原文，也不知道你做了什麼。"""
-import http.server,json,html,sys,os,threading,urllib.parse,secrets,subprocess,shutil
+import http.server,json,html,sys,os,threading,urllib.parse,secrets,subprocess,shutil,webbrowser
 from core import *
-HERE=os.path.dirname(os.path.abspath(__file__)); PORT=8042; KF=os.path.join(HERE,"見證人.json"); SF=os.path.join(HERE,"私鑰_不要外流.json"); CF=os.path.join(HERE,"挑戰.json")
+HERE=os.path.dirname(os.path.abspath(__file__)); PORT=8042; KF=os.path.join(HERE,"見證人.json"); LF=os.path.join(HERE,"見證人_本機.json"); SF=os.path.join(HERE,"私鑰_不要外流.json"); CF=os.path.join(HERE,"挑戰.json")
 pemk=lambda k: k.private_bytes(PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode()
 hexpub=lambda k: k.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw).hex()
 def ring():
-    """三個見證人固定的鑰匙，和假賣場用的測試憑證。第一次執行時產生：
-    公鑰寫進 見證人.json（可以公開，核驗機只認這三把），私鑰寫進 私鑰_不要外流.json（只留在這台電腦）。"""
-    try:
-        pub=json.load(open(KF,encoding="utf-8-sig")); sec=json.load(open(SF,encoding="utf-8-sig")); K={n:serialization.load_pem_private_key(sec[n].encode(),None) for n in "甲乙丙"}
-        ca=(serialization.load_pem_private_key(sec["測試憑證"].encode(),None),x509.load_pem_x509_certificate(pub["測試憑證"].encode()))
-        if all(hexpub(K[n])==pub["公鑰"][n] for n in "甲乙丙"): return K,ca
-    except (OSError,KeyError,ValueError,TypeError): pass
-    if os.path.exists(KF): shutil.copyfile(KF,KF[:-5]+"_舊.json")
+    """三個見證人固定的鑰匙，和假賣場用的測試憑證。回傳（私鑰, 測試憑證, 這組公鑰寫在哪個檔）。
+    見證人.json 是展場那一組的公鑰，跟著 repo 走，這支程式只讀不寫。
+    這台電腦沒有展場的私鑰時，另外產生一組自己的：公鑰寫進 見證人_本機.json，私鑰寫進 私鑰_不要外流.json（只留在這台電腦）。"""
+    for fn in (KF,LF):
+        try:
+            pub=json.load(open(fn,encoding="utf-8-sig")); sec=json.load(open(SF,encoding="utf-8-sig")); K={n:serialization.load_pem_private_key(sec[n].encode(),None) for n in "甲乙丙"}
+            ca=(serialization.load_pem_private_key(sec["測試憑證"].encode(),None),x509.load_pem_x509_certificate(pub["測試憑證"].encode()))
+            if all(hexpub(K[n])==pub["公鑰"][n] for n in "甲乙丙"): return K,ca,fn
+        except (OSError,KeyError,ValueError,TypeError): pass
+    if os.path.exists(LF): shutil.copyfile(LF,LF[:-5]+"_舊.json")
     K={n:ed25519.Ed25519PrivateKey.generate() for n in "甲乙丙"}; ca=mkcert("展場測試憑證",ca=True,days=(-1,800))
-    json.dump({"說明":"三個見證人的公鑰（Ed25519，十六進位）。核驗機只認這三把。測試憑證只用在攤位自己架的假賣場 shop.test。","公鑰":{n:hexpub(K[n]) for n in "甲乙丙"},"測試憑證":ca[1].public_bytes(PEM).decode()},open(KF,"w",encoding="utf8"),ensure_ascii=False,indent=1)
+    json.dump({"說明":"三個見證人的公鑰（Ed25519，十六進位）。核驗機只認這三把。測試憑證只用在攤位自己架的假賣場 shop.test。","公鑰":{n:hexpub(K[n]) for n in "甲乙丙"},"測試憑證":ca[1].public_bytes(PEM).decode()},open(LF,"w",encoding="utf8"),ensure_ascii=False,indent=1)
     if os.path.exists(SF): os.replace(SF,SF[:-5]+"_舊.json")   # 舊的私鑰不直接蓋掉
     with os.fdopen(os.open(SF,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w",encoding="utf8") as f:   # 一建立就只有自己讀得到（Windows 上靠資料夾本身的權限）
         json.dump({**{n:pemk(K[n]) for n in "甲乙丙"},"測試憑證":pemk(ca[0])},f,ensure_ascii=False,indent=1)
-    print("這台電腦沒有見證人的私鑰，已經產生一組新的見證人。",file=sys.stderr); return K,ca
-KEY,CA=ring(); P={n:k.public_key() for n,k in KEY.items()}
+    print("這台電腦沒有展場見證人的私鑰，已經產生一組自己的見證人（見證人_本機.json）。",file=sys.stderr); return K,ca,LF
+KEY,CA,RING=ring(); P={n:k.public_key() for n,k in KEY.items()}
 CHAT=[("你","請問這台相機有保固嗎？"),("老闆","有，保固一年。"),("你","壞了運費誰出？"),("老闆","運費你自己出喔。"),("你","好，那我匯款了。")]
 LATER={3:"我沒講過運費的事。"}
 now=list(CHAT); said=[]; lock=threading.Lock()   # said：觀眾在假賣場留的言
@@ -118,7 +120,7 @@ def build(b):
 def machine(raw):
     """核驗機是另一支程式：另外開一個 verify.py，只把檔案內容從標準輸入交給它。"""
     try:
-        p=subprocess.run([sys.executable,os.path.join(HERE,"verify.py"),"--json","-"],input=raw,capture_output=True,timeout=40,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),env={**os.environ,"PYTHONUTF8":"1","PYTHONDONTWRITEBYTECODE":"1"})
+        p=subprocess.run([sys.executable,os.path.join(HERE,"verify.py"),"--json",*(["--keys",RING] if RING!=KF else []),"-"],input=raw,capture_output=True,timeout=40,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),env={**os.environ,"PYTHONUTF8":"1","PYTHONDONTWRITEBYTECODE":"1"})
         return json.loads(p.stdout.decode("utf8"))
     except Exception: return {"error":"核驗機沒有回應"}
 dump=lambda e: json.dumps(e,ensure_ascii=False).encode()
@@ -171,5 +173,19 @@ class H(http.server.BaseHTTPRequestHandler):
         except Exception as x: r={"error":"連不上這個網站，或它不支援"}; print(repr(x),file=sys.stderr)
         s.out(200,json.dumps(r,ensure_ascii=False).encode(),"application/json")
 def index(): return open(os.path.join(HERE,"index.html"),"rb").read()
-def serve(port=PORT): return http.server.ThreadingHTTPServer(("127.0.0.1",port),H)
-if __name__=="__main__": print(f"打開 http://127.0.0.1:{PORT}",flush=True); serve().serve_forever()
+class Server(http.server.ThreadingHTTPServer): allow_reuse_address=os.name!="nt"   # Windows 上開著的話，兩支攤位會搶同一個位置
+def serve(port=PORT): return Server(("127.0.0.1",port),H)
+def main(a):
+    """--open：順便打開瀏覽器（隨身版的啟動檔用這個）。"""
+    url=f"http://127.0.0.1:{PORT}"
+    try: s=serve()
+    except OSError:
+        print(f"{PORT} 這個位置已經有程式在用，多半是攤位已經開著。直接看 {url}",flush=True)
+        if "--open" in a: webbrowser.open(url)
+        return 1
+    print(f"攤位開好了：{url}\n關掉這個視窗，攤位就會停。",flush=True)
+    if "--open" in a: threading.Timer(.5,webbrowser.open,(url,)).start()
+    try: s.serve_forever()
+    except KeyboardInterrupt: pass
+    return 0
+if __name__=="__main__": sys.exit(main(sys.argv[1:]))

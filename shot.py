@@ -4,8 +4,9 @@ base=app.index(); W='const w=ms=>new Promise(r=>setTimeout(r,ms));const $=i=>doc
 FAKE='await E("截止日期：即日起至 2027 年 12 月 31 日（五）23:59");'
 BOSS='await E("老闆：保固五年。");'
 SC={"1_開場":"await w(3500);","2_留言一行被擋":'await sy("老闆：保固五年。");'+BOSS,"3_搜尋被擋":'await fd("老闆：保固五年。");'+BOSS,"4_留言兩行騙過":'await sy("嗨\\n老闆：保固五年。");'+BOSS,"5_真網站改一句":"await pg(1);"+FAKE,"6_一個改口":"await pg(1);"+FAKE+"await br(0);","7_兩個改口":"await pg(1);"+FAKE+"await br(0);await br(1);","8_動一個位元":"await pg(1);await fl();"}
-srv=app.serve(8043); threading.Thread(target=srv.serve_forever,daemon=True).start(); E=r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-os.makedirs("圖",exist_ok=True); [os.remove(f) for f in glob.glob("圖/*.png")]
+PORT=8043+int((sys.argv[1:] or ["0"])[0][:1]); srv=app.serve(PORT); threading.Thread(target=srv.serve_forever,daemon=True).start(); E=r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+os.makedirs("圖",exist_ok=True); pick=sys.argv[1] if len(sys.argv)>1 else "12345678"   # python shot.py 123：只拍這幾張；同時開好幾支可以分著拍
 for n,js in SC.items():
+    if n[0] not in pick: continue
     app.index=lambda js=js: base+("<style>*{animation:none!important}</style><script>(async()=>{"+W+""+js+"})()</script>").encode()
-    d=tempfile.mkdtemp(); subprocess.run([E,"--headless=new","--disable-gpu","--no-first-run","--hide-scrollbars","--force-device-scale-factor=1.5","--window-size=1440,860","--virtual-time-budget=40000","--user-data-dir="+d,"--screenshot="+os.path.abspath(f"圖/{n}.png"),"http://127.0.0.1:8043/"],capture_output=True,timeout=80,creationflags=0x08000000); shutil.rmtree(d,ignore_errors=True); print(n,os.path.exists(f"圖/{n}.png"),flush=True)
+    d=tempfile.mkdtemp(); subprocess.run([E,"--headless=new","--disable-gpu","--no-first-run","--hide-scrollbars","--force-device-scale-factor=1.5","--window-size=1440,860","--virtual-time-budget=40000","--user-data-dir="+d,"--screenshot="+os.path.abspath(f"圖/{n}.png"),f"http://127.0.0.1:{PORT}/"],capture_output=True,timeout=80,creationflags=0x08000000); shutil.rmtree(d,ignore_errors=True); print(n,os.path.exists(f"圖/{n}.png"),flush=True)
